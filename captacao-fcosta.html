@@ -258,7 +258,7 @@ fieldset{padding:22px 18px}
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.4.7 4.7 1.9 6.6L3 29l7-2.1c1.9 1 4 1.6 6 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.2 1.2-4-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.3 9.8 10.1 5.2 16 5.2s10.6 4.6 10.6 10.4S21.9 26 16 26zm5.8-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.8 5 2.9 1.1 3.4.9 4 .8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>
     Enviar pelo WhatsApp
   </a>
-  <p class="obs">Abre o WhatsApp da Fcosta com tudo escrito. É só tocar em enviar.</p>
+  <p class="obs" id="obs-enviar">Abre o WhatsApp da Fcosta com tudo escrito. É só tocar em enviar.</p>
 </form>
 
 <section class="pronto" id="pronto" aria-live="polite">
@@ -291,7 +291,7 @@ const so = t => String(t||'').replace(/\D/g,'');
 function valor(){ const n = Number(so($('valor').value)); return n ? n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}) : '' }
 function fin(){ return document.querySelector('input[name=fin]:checked').value }
 
-function mensagem(){
+function mensagem(junto){
   const l = [];
   l.push('*Imóvel para captação - Fcosta*');
   l.push('');
@@ -308,7 +308,7 @@ function mensagem(){
   if($('docs').value) l.push('Documentação: ' + $('docs').value);
   if($('obs').value.trim()) l.push('Obs.: ' + $('obs').value.trim());
   l.push('');
-  l.push(window.totalFotos && window.totalFotos() ? ('Vou mandar ' + window.totalFotos() + ' fotos do imóvel em seguida, separadas por cômodo.') : 'Vou mandar as fotos agora nesta conversa.');
+  l.push(junto ? ('As ' + window.totalFotos() + ' fotos do imóvel vão junto com esta mensagem, separadas por cômodo.') : window.totalFotos && window.totalFotos() ? ('Vou mandar ' + window.totalFotos() + ' fotos do imóvel em seguida, separadas por cômodo.') : 'Vou mandar as fotos agora nesta conversa.');
   l.push('Sou o proprietário ou tenho autorização dele.');
   l.push('Autorizo o uso dos meus dados conforme o Aviso de Privacidade (LGPD).');
   l.push('Estou ciente de que a Fcosta vai entrar em contato para a assinatura da autorização de venda, conforme o CRECI.');
@@ -325,7 +325,12 @@ function problema(){
   if(!$('aceite').checked) return ['aceite','Marque a caixinha do Aviso de Privacidade para continuar.'];
   return null;
 }
-function atualizarLink(){ $('enviar').href = 'https://wa.me/' + ZAP + '?text=' + encodeURIComponent(mensagem()) }
+const OBS_PADRAO = 'Abre o WhatsApp da Fcosta com tudo escrito. É só tocar em enviar.';
+function atualizarLink(){
+  $('enviar').href = 'https://wa.me/' + ZAP + '?text=' + encodeURIComponent(mensagem());
+  /* com fotos, a mensagem e as fotos vão juntas numa só vez (ver clique em #enviar) */
+  $('obs-enviar').innerHTML = (window.totalFotos && window.totalFotos() && podeMandarFotos()) ? 'Vai abrir a lista do WhatsApp com a mensagem e as fotos juntas. Escolha a conversa da <strong>Fcosta</strong> e toque em enviar.' : OBS_PADRAO;
+}
 $('form').addEventListener('input', atualizarLink);
 $('form').addEventListener('change', atualizarLink);
 $('form').addEventListener('submit', e=>e.preventDefault());
@@ -341,11 +346,24 @@ $('enviar').addEventListener('click', e=>{
   }
   $('erro').classList.remove('ver');
   atualizarLink();
+  if(total() && podeMandarFotos()){
+    /* mensagem + fotos de uma só vez: o WhatsApp recebe tudo junto */
+    e.preventDefault();
+    navigator.share({ files: arquivos(), text: mensagem(true) }).then(prontoJunto).catch(()=>{});
+    return;
+  }
   setTimeout(()=>{ $('form').style.display = 'none'; $('pronto').classList.add('ver'); scrollTo(0, $('pronto').offsetTop - 20) }, 300);
 });
 $('abrir-aviso').addEventListener('click', e=>{ e.preventDefault(); $('privacidade').open = true; $('privacidade').scrollIntoView({block:'start'}) });
 $('rodape-aviso').addEventListener('click', e=>{ e.preventDefault(); $('privacidade').open = true; $('privacidade').scrollIntoView({block:'start'}) });
-$('voltar').onclick = ()=>{ $('pronto').classList.remove('ver'); $('form').style.display = ''; };
+const PASSO1 = document.querySelector('#pronto ol li').innerHTML;
+function prontoJunto(){
+  $('form').style.display = 'none'; $('pronto').classList.add('ver');
+  document.querySelector('#pronto ol li').innerHTML = 'Mensagem e fotos enviadas. Confira na conversa da <strong>Fcosta</strong> se chegaram.';
+  $('passo-fotos').style.display = 'none'; $('enviar-fotos-box').hidden = true;
+  scrollTo(0, $('pronto').offsetTop - 20);
+}
+$('voltar').onclick = ()=>{ $('pronto').classList.remove('ver'); $('form').style.display = ''; document.querySelector('#pronto ol li').innerHTML = PASSO1; $('passo-fotos').style.display = ''; };
 atualizarLink();
 
 /* ===== FOTOS POR CÔMODO: o cliente escolhe aqui e envia pelo WhatsApp (nada fica guardado na página) =====
