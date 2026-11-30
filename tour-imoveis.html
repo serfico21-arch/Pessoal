@@ -256,7 +256,7 @@ function draw(t){
     if(VID.readyState>=2&&VID.videoWidth){const k=(S.fit?Math.min:Math.max)(W/VID.videoWidth,H/VID.videoHeight),w=VID.videoWidth*k,h=VID.videoHeight*k;g.drawImage(VID,(W-w)/2,(H-h)/2,w,h)}
     else{g.fillStyle='#ffffff66';g.textAlign='center';g.textBaseline='middle';g.font='600 '+W*.045+'px '+FONT;g.fillText('Envie o vídeo (passo 2)',W/2,H*.4)}
   }else if(n){
-    const st=S.dur-X,k=Math.min(n-1,Math.floor(t/st+1e-9)),loc=t-k*st;
+    const st=S.dur-X,k=Math.max(0,Math.min(n-1,Math.floor(t/st+1e-9))),loc=t-k*st;
     const tr=k>0&&loc<X?loc/X:1;
     if(tr<1)photo(k-1,loc+st,1);
     if(S.tour==='portas'&&tr<1){g.save();g.beginPath();g.rect(W/2-W/2*tr,0,W*tr,H);g.clip();photo(k,loc,1);g.restore()}
@@ -376,9 +376,11 @@ $('#bRec').onclick=async()=>{
   if(vm()){if(VID.currentTime>.01)await new Promise(r=>{const f=()=>{VID.removeEventListener('seeked',f);r()};VID.addEventListener('seeked',f);VID.currentTime=0});VID.play().catch(()=>{})}
   const T=total(),st=performance.now();$('#msg').textContent='Gravando… mantenha esta aba aberta e na frente. A qualidade é ajustada para ficar abaixo de 10 MB.';
   (function loop(now){
-    const t=vm()?VID.currentTime:(now-st)/1000;if(cancel){mr.stop();return}
+    if(cancel){mr.stop();return}
+    try{const t=vm()?VID.currentTime:Math.max(0,(performance.now()-st)/1000);
     draw(Math.min(t,T));$('#bar').style.width=Math.min(100,t/T*100)+'%';
-    if(t<T-.05&&!(vm()&&VID.ended))requestAnimationFrame(loop);else setTimeout(()=>mr.stop(),400);
+    if(t<T-.05&&!(vm()&&VID.ended))requestAnimationFrame(loop);else setTimeout(()=>mr.stop(),400)}
+    catch(e){console.error(e);mr.stop()}
   })(st);
 };
 $('#bStop').onclick=()=>{cancel=true};
