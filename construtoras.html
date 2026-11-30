@@ -1742,6 +1742,19 @@ details.itm-more .mr {
     padding: 8px 12px;
   }
 }
+
+/* estúdio de vídeo */
+.vst { width: min(860px, 100%); }
+.vst .vstp { background: #000; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; min-height: 120px; }
+.vst canvas { display: block; max-width: 100%; max-height: 46vh; width: auto; height: auto; }
+.vst .vstc { display: flex; gap: 10px; align-items: center; }
+.vst .vstc input[type="range"] { flex: 1; min-width: 0; }
+.vst .vstg { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.vst .chp { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.vst .chp button { border: 1.5px solid var(--inb); background: #fff; color: var(--tx); border-radius: 999px; padding: 8px 14px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.vst .chp button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.vst .vstbar { height: 12px; border-radius: 8px; background: #ECE7DC; overflow: hidden; }
+.vst .vstbar i { display: block; height: 100%; width: 0; background: #25D366; transition: width .3s; }
 </style>
 </head>
 <body>
@@ -5728,6 +5741,22 @@ function mcmvInfo(preco) {
   const idx = R.indexOf(el_[0]);
   return { faixas: el_, min: idx > 0 ? R[idx - 1].ate : 0, max: el_[el_.length - 1].ate };
 }
+/* ---------- seu WhatsApp (um lugar só: Meus dados, PDF, book, texto e vídeo usam o mesmo) ---------- */
+function meuFoneSalvo() {
+  try {
+    return localStorage.getItem('fcosta_whats') || '';
+  } catch (e) {
+    return '';
+  }
+}
+function meuFone() {
+  return meuFoneSalvo() || '(11) 99350-9109';
+}
+function salvaFone(v) {
+  try {
+    localStorage.setItem('fcosta_whats', String(v || '').trim());
+  } catch (e) {}
+}
 function foneWa(t) {
   let d = String(t || '').replace(/\D/g, '');
   if (d.length === 10 || d.length === 11) d = '55' + d;
@@ -6158,9 +6187,7 @@ async function shareEmp(key, emp) {
   );
   box.append(mf);
   let foneSalvo = '';
-  try {
-    foneSalvo = localStorage.getItem('fcosta_whats') || '';
-  } catch (e) {}
+  foneSalvo = meuFoneSalvo();
   if (!foneSalvo) foneSalvo = '(11) 99350-9109';
   const ff = el(
     'div',
@@ -6328,9 +6355,7 @@ async function shareEmp(key, emp) {
       return;
     }
     saveEmpInfo(key, emp, { preco, endereco, mcmv });
-    try {
-      localStorage.setItem('fcosta_whats', fi.value.trim());
-    } catch (e) {}
+    salvaFone(fi.value);
     bShare.disabled = bSave.disabled = true;
     Prog.begin('Montando o PDF', 'Preparando…');
     try {
@@ -6441,9 +6466,7 @@ async function bookComDados(b, onMsg, sel) {
   const pdf = await getPdf(b);
   const info = empInfo(b.brand.key, b.emp || '');
   let f = '';
-  try {
-    f = localStorage.getItem('fcosta_whats') || '';
-  } catch (e) {}
+  f = meuFoneSalvo();
   const fone = foneWa(f || '(11) 99350-9109'),
     endereco = info.endereco || '',
     preco = info.preco || 0;
@@ -6472,9 +6495,7 @@ async function bookComDados(b, onMsg, sel) {
 function meusDados() {
   document.querySelectorAll('.shm').forEach(x => x.remove());
   let f = '';
-  try {
-    f = localStorage.getItem('fcosta_whats') || '';
-  } catch (e) {}
+  f = meuFoneSalvo();
   const ov = el('div', { class: 'shm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meus dados' });
   const bx = el('div', { class: 'shb' });
   ov.append(bx);
@@ -6504,9 +6525,7 @@ function meusDados() {
       st.textContent = 'O WhatsApp parece incompleto. Use DDD + número, como (11) 99999-9999.';
       return;
     }
-    try {
-      localStorage.setItem('fcosta_whats', fi.value.trim());
-    } catch (e) {}
+    salvaFone(fi.value);
     st.textContent = 'Salvo. Os próximos books, vídeos e textos usam este número.';
   };
   cx.onclick = () => ov.remove();
@@ -6618,6 +6637,522 @@ async function saveVideoFile(key, emp, f, say, quiet) {
   if (!quiet) Prog.end();
   return ok;
 }
+/* ---------- estúdio de vídeo: logo + botão “Fale comigo” piscando, tudo editável ANTES de gravar ---------- */
+function vstImg(srcUrl) {
+  return new Promise(res => {
+    if (!srcUrl) return res(null);
+    const im = new Image();
+    const fim = r => {
+      clearTimeout(tm);
+      res(r);
+    };
+    const tm = setTimeout(() => res(null), 5000);
+    im.onload = () => fim(im);
+    im.onerror = () => fim(null);
+    im.src = srcUrl;
+  });
+}
+function vstBox(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function vstLinhas(ctx, texto, maxW, maxL) {
+  const ws = String(texto || '').split(/\s+/).filter(Boolean),
+    out = [];
+  let cur = '';
+  ws.forEach(w => {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && ctx.measureText(t).width > maxW) {
+      out.push(cur);
+      cur = w;
+    } else cur = t;
+  });
+  if (cur) out.push(cur);
+  if (out.length > maxL) {
+    out.length = maxL;
+    let u = out[maxL - 1];
+    while (u.length > 1 && ctx.measureText(u + '…').width > maxW) u = u.slice(0, -1);
+    out[maxL - 1] = u + '…';
+  }
+  return out;
+}
+/* Desenha UM quadro: o vídeo + logo + informações + botão de WhatsApp. É a MESMA função na prévia e na gravação. */
+function vstPintar(ctx, w, h, fonte, o, t) {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  if (fonte && fonte.readyState >= 2) ctx.drawImage(fonte, 0, 0, w, h);
+  const u = Math.min(w, h) / 100,
+    m = 4 * u,
+    fam = '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+  // logo (canto de cima)
+  if (o.logoImg) {
+    const mw = 30 * u,
+      mh = 15 * u,
+      k = Math.min(mw / o.logoImg.naturalWidth, mh / o.logoImg.naturalHeight),
+      lw = o.logoImg.naturalWidth * k,
+      lh = o.logoImg.naturalHeight * k,
+      pd = 1.6 * u,
+      px = o.logoLado === 'dir' ? w - m - lw - 2 * pd : m;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.93)';
+    vstBox(ctx, px, m, lw + 2 * pd, lh + 2 * pd, 1.8 * u);
+    ctx.fill();
+    ctx.drawImage(o.logoImg, px + pd, m + pd, lw, lh);
+    ctx.restore();
+  }
+  // textos
+  const itens = [
+    { t: o.titulo, f: '800 ' + 5.4 * u + 'px ' + fam, c: '#fff', l: 2 },
+    { t: o.preco, f: '800 ' + 5.8 * u + 'px ' + fam, c: '#F5C842', l: 1 },
+    { t: o.endereco, f: '600 ' + 3.7 * u + 'px ' + fam, c: '#fff', l: 2 },
+    { t: o.extra, f: '500 ' + 3.7 * u + 'px ' + fam, c: '#E6E2D8', l: 2 },
+  ].filter(i => i.t && String(i.t).trim());
+  const zapOn = !!(o.zapOn && o.fone);
+  const zh = 10.5 * u;
+  const maxW = w - 2 * m;
+  const blocos = itens.map(i => {
+    ctx.font = i.f;
+    const ls = vstLinhas(ctx, i.t, maxW, i.l),
+      sz = parseFloat(i.f.split(' ')[1]);
+    return { i, ls, lh: sz * 1.22 };
+  });
+  const textoH = blocos.reduce((a, b) => a + b.ls.length * b.lh, 0) + (blocos.length ? (blocos.length - 1) * 0.8 * u : 0);
+  const baseY = h - m;
+  const zapTop = zapOn ? baseY - zh : baseY;
+  const textoBottom = zapOn ? zapTop - 2.4 * u : baseY;
+  const totalH = textoH + (zapOn ? zh + (textoH ? 2.4 * u : 0) : 0);
+  if (totalH > 0) {
+    const gy = Math.max(0, h - totalH - 2 * m - 6 * u),
+      g = ctx.createLinearGradient(0, gy, 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.78)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, gy, w, h - gy);
+  }
+  ctx.save();
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 1.2 * u;
+  let y = textoBottom - textoH;
+  blocos.forEach(b => {
+    ctx.font = b.i.f;
+    ctx.fillStyle = b.i.c;
+    b.ls.forEach(l => {
+      ctx.fillText(l, m, y);
+      y += b.lh;
+    });
+    y += 0.8 * u;
+  });
+  ctx.restore();
+  // botão de WhatsApp piscando (única informação de contato do vídeo)
+  if (zapOn) {
+    const txt = (o.zapTxt || 'Fale comigo').trim() || 'Fale comigo',
+      ic = 6.6 * u,
+      pd = 3 * u;
+    ctx.font = '800 ' + 4.6 * u + 'px ' + fam;
+    const tw = ctx.measureText(txt).width,
+      bw = pd + ic + 1.8 * u + tw + pd,
+      bx = o.zapLado === 'dir' ? w - m - bw : o.zapLado === 'centro' ? (w - bw) / 2 : m;
+    const ph = ((t / 1000) * 1.4) % 1;
+    const a = o.piscar ? 0.3 + 0.7 * (0.5 + 0.5 * Math.cos(2 * Math.PI * ph)) : 1;
+    ctx.save();
+    if (o.piscar) {
+      ctx.globalAlpha = (1 - ph) * 0.85;
+      ctx.strokeStyle = '#25D366';
+      ctx.lineWidth = 1.2 * u;
+      const ex = ph * 3.4 * u;
+      vstBox(ctx, bx - ex, zapTop - ex, bw + 2 * ex, zh + 2 * ex, zh / 2 + ex);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#25D366';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 1.6 * u;
+    vstBox(ctx, bx, zapTop, bw, zh, zh / 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.translate(bx + pd, zapTop + (zh - ic) / 2);
+    ctx.scale(ic / 24, ic / 24);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    try {
+      ctx.stroke(new Path2D('M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9'));
+      ctx.stroke(
+        new Path2D('M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1'),
+      );
+    } catch (e) {}
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 ' + 4.6 * u + 'px ' + fam;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, bx + pd + ic + 1.8 * u, zapTop + zh / 2 + 0.2 * u);
+    ctx.restore();
+  }
+}
+function vstMime() {
+  const L = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  return L.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+function vstDur(s) {
+  s = Math.max(0, Math.round(s || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+async function estudioVideo(key, emp, br, v, say, onSaved) {
+  document.querySelectorAll('.shm').forEach(x => x.remove());
+  const info = empInfo(key, emp),
+    vs = info.vst || {};
+  const logoMinha = (document.querySelector('.top .mark') || {}).src || LOGO_FCOSTA,
+    logoCons = br.logo || logoPadrao(key, br.nome, emp) || '';
+  const [imgMinha, imgCons] = await Promise.all([vstImg(logoMinha), vstImg(logoCons)]);
+  const ov = el('div', { class: 'shm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Editar vídeo' });
+  const box = el('div', { class: 'shb vst' });
+  ov.append(box);
+  const url = URL.createObjectURL(v.blob);
+  const pv = el('video', { playsinline: '', preload: 'auto' });
+  pv.src = url;
+  const cv = el('canvas', { 'aria-label': 'Prévia do vídeo com logo e botão de WhatsApp' });
+  const cx = cv.getContext('2d');
+  let gravando = false,
+    cancelar = false,
+    iv = null,
+    wake = null;
+
+  // ----- campos -----
+  const campo = (id, rot, val, ph, extra) => {
+    const f = el('div', { class: 'fld' }, el('label', { for: id, text: rot }));
+    const i = el('input', Object.assign({ type: 'text', id, placeholder: ph || '', maxlength: '120' }, extra || {}));
+    i.value = val || '';
+    f.append(i);
+    return { f, i };
+  };
+  const fTit = campo('vs-tit', 'Título', vs.titulo !== undefined ? vs.titulo : emp, 'Nome do empreendimento ou do imóvel');
+  const fPre = campo(
+    'vs-pre',
+    'Preço',
+    vs.precoTxt !== undefined
+      ? vs.precoTxt
+      : info.preco > 0
+        ? 'R$ ' + info.preco.toLocaleString('pt-BR', { minimumFractionDigits: 2 })
+        : '',
+    'Ex.: R$ 350.000,00 (deixe vazio para não mostrar)',
+  );
+  const fEnd = campo('vs-end', 'Localização', info.endereco || '', 'Rua, bairro e cidade (vazio = não mostra)');
+  const fExt = campo('vs-ext', 'Texto extra (opcional)', vs.extra || '', 'Ex.: Entrega 2027 · Aceita FGTS');
+  const fFone = campo('vs-fone', 'Seu WhatsApp (do botão)', meuFone(), '(11) 99999-9999', { inputmode: 'tel', maxlength: '20' });
+  const fBtn = campo('vs-btn', 'Texto do botão', vs.zapTxt || 'Fale comigo', 'Fale comigo');
+
+  // grupos de escolha (um botão marcado por vez)
+  const grupo = (rot, dica, opcoes, atual) => {
+    const f = el('div', { class: 'fld' }, el('label', { text: rot }));
+    const g = el('div', { class: 'chp' });
+    const api = { val: atual };
+    opcoes.forEach(([val, txt]) => {
+      const b = el('button', { type: 'button', text: txt });
+      b.classList.toggle('on', val === atual);
+      b.onclick = () => {
+        api.val = val;
+        [...g.children].forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+      };
+      g.append(b);
+    });
+    f.append(g);
+    if (dica) f.append(el('p', { class: 'small', text: dica }));
+    api.f = f;
+    return api;
+  };
+  const temCons = !!imgCons;
+  const gLogo = grupo(
+    'Logo no vídeo',
+    'Imóvel ou apartamento seu: “Minha logo”. Empreendimento de construtora: “Logo da construtora”.',
+    [
+      ['minha', 'Minha logo'],
+      ['construtora', 'Logo da construtora' + (temCons ? '' : ' (sem logo)')],
+      ['nenhuma', 'Sem logo'],
+    ],
+    vs.logoModo || (temCons ? 'construtora' : 'minha'),
+  );
+  const gLogoLado = grupo('Lado da logo', '', [['esq', 'Esquerda'], ['dir', 'Direita']], vs.logoLado || 'esq');
+  const gZapLado = grupo(
+    'Posição do botão de WhatsApp',
+    '',
+    [['esq', 'Esquerda'], ['centro', 'Centro'], ['dir', 'Direita']],
+    vs.zapLado || 'dir',
+  );
+  const pis = el('input', { type: 'checkbox', id: 'vs-pis' });
+  pis.checked = vs.piscar !== false;
+  const zon = el('input', { type: 'checkbox', id: 'vs-zon' });
+  zon.checked = vs.zapOn !== false;
+  const fChk = el(
+    'div',
+    { class: 'fld' },
+    el('label', { class: 'chk', for: 'vs-zon' }, zon, ' Mostrar o botão de WhatsApp'),
+    el('label', { class: 'chk', for: 'vs-pis' }, pis, ' Botão piscando'),
+  );
+
+  const lerO = () => {
+    const modo = gLogo.val;
+    return {
+      logoImg: modo === 'minha' ? imgMinha : modo === 'construtora' ? imgCons : null,
+      logoLado: gLogoLado.val,
+      titulo: fTit.i.value,
+      preco: fPre.i.value,
+      endereco: fEnd.i.value,
+      extra: fExt.i.value,
+      fone: foneWa(fFone.i.value),
+      zapOn: zon.checked,
+      piscar: pis.checked,
+      zapTxt: fBtn.i.value,
+      zapLado: gZapLado.val,
+    };
+  };
+
+  // ----- prévia -----
+  const pvw = el('div', { class: 'vstp' }, cv);
+  const bPlay = el('button', { type: 'button', class: 'pri', text: '▶ Ver' });
+  const seek = el('input', { type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Posição do vídeo' });
+  const tmp = el('span', { class: 'small', text: '0:00' });
+  bPlay.onclick = () => {
+    if (pv.paused) pv.play().catch(() => {});
+    else pv.pause();
+  };
+  pv.onplay = () => (bPlay.textContent = '⏸ Pausar');
+  pv.onpause = () => (bPlay.textContent = '▶ Ver');
+  pv.ontimeupdate = () => {
+    if (pv.duration) seek.value = String(Math.round((pv.currentTime / pv.duration) * 1000));
+    tmp.textContent = vstDur(pv.currentTime) + ' / ' + vstDur(pv.duration);
+  };
+  seek.oninput = () => {
+    if (pv.duration) pv.currentTime = (Number(seek.value) / 1000) * pv.duration;
+  };
+  pv.onloadedmetadata = () => {
+    const k = Math.min(1, 720 / Math.max(pv.videoWidth || 720, pv.videoHeight || 720));
+    cv.width = Math.round((pv.videoWidth || 720) * k);
+    cv.height = Math.round((pv.videoHeight || 405) * k);
+    try {
+      pv.currentTime = Math.min(0.2, (pv.duration || 1) / 2);
+    } catch (e) {}
+    aviso.textContent =
+      'A gravação leva o mesmo tempo do vídeo (' +
+      vstDur(pv.duration) +
+      '). Deixe a tela ligada nesta página até terminar.';
+  };
+  iv = setInterval(() => {
+    if (gravando) return;
+    if (cv.width) vstPintar(cx, cv.width, cv.height, pv, lerO(), performance.now());
+  }, 33);
+
+  const aviso = el('p', { class: 'small' });
+  const st = el('p', { class: 'small', role: 'status', 'aria-live': 'polite' });
+  const barra = el('div', { class: 'vstbar', hidden: '' }, el('i'));
+  const bGrav = el('button', { type: 'button', class: 'pri', text: '● Gravar vídeo' });
+  const bFecha = el('button', { type: 'button', text: 'Cancelar' });
+  const suporta = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && vstMime() !== '');
+  if (!suporta) {
+    bGrav.disabled = true;
+    st.textContent = 'Este navegador não consegue gravar vídeo com logo. Use o Chrome (Android) ou o Safari mais novo (iPhone).';
+    st.style.color = 'var(--bad)';
+  }
+
+  // ----- fechar -----
+  function fechar() {
+    clearInterval(iv);
+    try {
+      pv.pause();
+    } catch (e) {}
+    pv.removeAttribute('src');
+    URL.revokeObjectURL(url);
+    if (wake) {
+      try {
+        wake.release();
+      } catch (e) {}
+    }
+    document.removeEventListener('keydown', onKey);
+    ov.remove();
+  }
+  function tentaFechar() {
+    if (gravando) {
+      if (!window.confirm('Parar a gravação? O vídeo editado não será salvo.')) return;
+      cancelar = true;
+      return;
+    }
+    fechar();
+  }
+  const onKey = e => {
+    if (e.key === 'Escape') tentaFechar();
+  };
+  document.addEventListener('keydown', onKey);
+  bFecha.onclick = tentaFechar;
+
+  // ----- gravar -----
+  bGrav.onclick = async () => {
+    if (gravando) return;
+    const o = lerO();
+    if (fFone.i.value.trim() && !o.fone) {
+      st.textContent = 'O WhatsApp parece incompleto. Use DDD + número, como (11) 99999-9999.';
+      st.style.color = 'var(--bad)';
+      return;
+    }
+    if (zon.checked && !o.fone) {
+      st.textContent = 'Digite o seu WhatsApp para o botão aparecer (ou desmarque “Mostrar o botão”).';
+      st.style.color = 'var(--bad)';
+      return;
+    }
+    st.style.color = '';
+    pv.pause();
+    gravando = true;
+    cancelar = false;
+    bGrav.disabled = true;
+    bFecha.textContent = 'Parar';
+    ov.querySelectorAll('input,button.chp,.chp button').forEach(x => {
+      if (x !== bFecha) x.disabled = true;
+    });
+    barra.hidden = false;
+    barra.firstElementChild.style.width = '0';
+    const rv = el('video', { playsinline: '', preload: 'auto', style: 'position:fixed;left:-9999px;width:2px;height:2px;opacity:0' });
+    rv.src = url;
+    document.body.append(rv);
+    let ac = null,
+      rec = null,
+      timer = null,
+      chunks = [];
+    try {
+      try {
+        if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+      } catch (e) {}
+      await new Promise((ok, no) => {
+        rv.onloadedmetadata = ok;
+        rv.onerror = () => no(new Error('Não consegui abrir o vídeo.'));
+        if (rv.readyState >= 1) ok();
+      });
+      const k = Math.min(1, 1280 / Math.max(rv.videoWidth, rv.videoHeight)),
+        W = Math.max(2, Math.round((rv.videoWidth * k) / 2) * 2),
+        H = Math.max(2, Math.round((rv.videoHeight * k) / 2) * 2);
+      const rc = document.createElement('canvas');
+      rc.width = W;
+      rc.height = H;
+      const rx = rc.getContext('2d');
+      const stream = rc.captureStream(30);
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ac = new AC();
+        const dest = ac.createMediaStreamDestination();
+        ac.createMediaElementSource(rv).connect(dest);
+        await ac.resume();
+        dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      } catch (e) {
+        console.error('sem áudio', e);
+      }
+      const mime = vstMime();
+      rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
+      rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+      const parou = new Promise(r => (rec.onstop = r));
+      vstPintar(rx, W, H, rv, o, performance.now());
+      rec.start(1000);
+      timer = setInterval(() => {
+        vstPintar(rx, W, H, rv, o, performance.now());
+        if (rv.duration) {
+          const p = rv.currentTime / rv.duration;
+          barra.firstElementChild.style.width = Math.round(p * 100) + '%';
+          st.textContent = 'Gravando… ' + Math.round(p * 100) + '% (' + vstDur(rv.currentTime) + ' de ' + vstDur(rv.duration) + '). Não saia desta tela.';
+        }
+        if (cancelar && rec.state !== 'inactive') {
+          rv.pause();
+          rec.stop();
+        }
+      }, 33);
+      rv.onended = () => {
+        if (rec.state !== 'inactive') rec.stop();
+      };
+      await rv.play();
+      await parou;
+      clearInterval(timer);
+      if (cancelar) throw new Error('cancelado');
+      const base = String(mime).split(';')[0],
+        blob = new Blob(chunks, { type: base });
+      if (!blob.size) throw new Error('A gravação saiu vazia.');
+      const ext = /mp4/.test(base) ? 'mp4' : 'webm',
+        nome = fixMoji(v.fileName || 'video').replace(/\.[a-z0-9]+$/i, '').replace(/\s*-\s*FCOSTA\s*$/i, '') + ' - FCOSTA.' + ext;
+      await vidPut({
+        id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        key,
+        emp,
+        fileName: nome,
+        added: Date.now(),
+        blob,
+        feito: true,
+        origem: v.id,
+      });
+      // guarda tudo para a próxima vez (e o que é comum ao PDF: preço e endereço)
+      const precoNum = /^[\sR$\d.,]*$/.test(o.preco) ? parsePreco(o.preco) : 0;
+      const novo = { endereco: o.endereco.trim(), vst: { logoModo: gLogo.val, logoLado: gLogoLado.val, titulo: o.titulo, precoTxt: o.preco, extra: o.extra, zapTxt: o.zapTxt, zapLado: gZapLado.val, zapOn: o.zapOn, piscar: o.piscar } };
+      if (precoNum > 0) novo.preco = precoNum;
+      saveEmpInfo(key, emp, novo);
+      if (o.fone) salvaFone(fFone.i.value);
+      fechar();
+      say('Vídeo gravado com logo e Fale comigo (' + fmtMB(blob.size) + '). Já está na lista, é só tocar em Compartilhar.');
+      if (onSaved) onSaved();
+    } catch (e) {
+      clearInterval(timer);
+      try {
+        if (rec && rec.state !== 'inactive') rec.stop();
+      } catch (x) {}
+      if (e && e.message === 'cancelado') {
+        st.textContent = 'Gravação cancelada. Nada foi salvo.';
+        st.style.color = '';
+      } else {
+        console.error(e);
+        st.textContent = 'Não consegui gravar: ' + ((e && e.message) || 'erro') + '. Você ainda pode usar “Enviar sem edição”.';
+        st.style.color = 'var(--bad)';
+      }
+      gravando = false;
+      cancelar = false;
+      bGrav.disabled = !suporta;
+      bFecha.textContent = 'Cancelar';
+      barra.hidden = true;
+      ov.querySelectorAll('input,.chp button').forEach(x => {
+        x.disabled = false;
+      });
+    }
+    try {
+      if (ac) ac.close();
+    } catch (e) {}
+    rv.remove();
+  };
+
+  box.append(
+    el('h2', { text: 'Editar vídeo antes de gravar' }),
+    el('p', { class: 'small', text: br.nome + ' › ' + emp + ' · ' + v.fileName }),
+    pvw,
+    el('div', { class: 'vstc' }, bPlay, seek, tmp),
+    aviso,
+    el('div', { class: 'vstg' }, fTit.f, fPre.f, fEnd.f, fExt.f),
+    el('div', { class: 'vstg' }, gLogo.f, gLogoLado.f),
+    el('div', { class: 'vstg' }, fFone.f, fBtn.f, gZapLado.f, fChk),
+    barra,
+    st,
+    el('div', { class: 'shr' }, bGrav, bFecha),
+  );
+  document.body.append(ov);
+}
+
 function videoBox(key, emp, br, say) {
   const wrap = el('div', { class: 'vidwrap' });
   const list = el('div', { class: 'vidlist' });
@@ -6633,19 +7168,13 @@ function videoBox(key, emp, br, say) {
       el('strong', { text: 'Vídeo do decorado' }),
       el('p', {
         class: 'small',
-        text: 'Escolha o vídeo da galeria. Fica salvo só neste aparelho e você envia ao cliente quando quiser.',
+        text: 'Escolha o vídeo da galeria (fica salvo só neste aparelho). Toque em “Editar e gravar” para colocar a logo, as informações e o botão de WhatsApp piscando, vendo tudo antes de gravar.',
       }),
     ),
     add,
   );
   wrap.append(top, list, inp);
-  const meuFone = () => {
-    let f = '';
-    try {
-      f = localStorage.getItem('fcosta_whats') || '';
-    } catch (e) {}
-    return foneWa(f || '(11) 99350-9109');
-  };
+  const meuFoneWa = () => foneWa(meuFone());
   const msg = v => {
     const inf = empInfo(key, emp);
     return (
@@ -6655,7 +7184,7 @@ function videoBox(key, emp, br, say) {
       (br.nome && br.nome.toLowerCase() !== emp.toLowerCase() ? ' (' + br.nome + ')' : '') +
       '.' +
       '\n\nFale comigo: ' +
-      waLink(meuFone(), emp, br.nome, inf.preco || 0, inf.endereco || '', 'vídeo do decorado') +
+      waLink(meuFoneWa(), emp, br.nome, inf.preco || 0, inf.endereco || '', 'vídeo do decorado') +
       '\n\n' +
       ASSINATURA
     );
@@ -6714,12 +7243,15 @@ function videoBox(key, emp, br, say) {
     if (!vs.length)
       list.append(el('div', { class: 'empty s', text: 'Nenhum vídeo ainda. Use “Subir vídeo”.' }));
     vs.forEach(v => {
-      const b1 = el('button', { type: 'button', class: 'pri', text: 'Compartilhar vídeo' });
+      const b1 = el('button', {
+        type: 'button',
+        class: v.feito ? 'pri' : '',
+        text: v.feito ? 'Compartilhar' : 'Enviar sem edição',
+      });
       b1.onclick = () => enviar(v);
-      const b3 = el('button', { type: 'button', text: 'Enviar texto com Fale comigo' });
-      b3.onclick = () => {
-        window.open('https://wa.me/?text=' + encodeURIComponent(msg(v)), '_blank', 'noopener');
-      };
+      const b3 = el('button', { type: 'button', class: 'pri', text: 'Editar e gravar' });
+      b3.onclick = () => estudioVideo(key, emp, br, v, say, draw);
+      b3.hidden = !!v.feito;
       const b2 = el('button', { type: 'button', text: 'Remover' });
       let armed = false;
       b2.onclick = async () => {
@@ -6762,11 +7294,14 @@ function videoBox(key, emp, br, say) {
             'div',
             { class: 'vidn' },
             el('strong', { text: v.fileName }),
-            el('span', { class: 'small', text: fmtMB(v.blob.size) }),
+            el('span', {
+              class: 'small',
+              text: fmtMB(v.blob.size) + (v.feito ? ' · com logo e Fale comigo piscando' : ' · original'),
+            }),
             el('label', { class: 'mvl' }, 'Pasta:', mv),
           ),
-          b1,
           b3,
+          b1,
           b2,
         ),
       );
