@@ -77,7 +77,9 @@ a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;co
         <select id="ebMode"><option value="fotos">Separar as fotos do ebook (recomendado)</option><option value="pag">Usar as páginas inteiras</option></select>
         <div class="line" style="margin-top:8px"><input type="file" id="ebIn" accept="application/pdf,.pdf"></div>
         <p class="h" id="ebMsg"></p>
-        <div id="ebPick" style="display:none"><div class="line"><b id="ebCnt"></b><button id="ebAll">Marcar todas</button><button id="ebNone">Limpar</button></div><div id="ebGrid"></div><button class="big" id="ebAdd">Adicionar marcadas ao tour</button></div></div>
+        <div id="ebPick" style="display:none"><div class="line"><b id="ebCnt"></b><button id="ebAll">Marcar todas</button><button id="ebNone">Limpar</button></div><div id="ebGrid"></div><button class="big" id="ebAdd">Adicionar marcadas ao tour</button>
+          <label style="margin-top:10px">Baixar as marcadas para usar no seu site (a foto inteira, sem a logo e sem textos)</label>
+          <div class="line"><button id="ebJpg">Baixar em JPG</button><button id="ebPng">Baixar em PNG</button></div></div></div>
         </div>
         <div class="ck" id="incBox"><input type="checkbox" id="inc"><label for="inc" style="margin:0;color:var(--ink)">Mostrar também a minha logo junto com a da construtora</label></div>
         <div id="mineBox">
@@ -771,6 +773,28 @@ $('#ebIn').onchange=async e=>{
 };
 $('#ebAll').onclick=()=>{ebItems.forEach(i=>i.on=true);ebRender()};
 $('#ebNone').onclick=()=>{ebItems.forEach(i=>i.on=false);ebRender()};
+/* baixar as imagens separadas (JPG ou PNG); várias viram um único .zip */
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=-1;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zip(files){const E=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const f of files){const nm=E.encode(f.name),c=crc(f.data),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h,nm,f.data);
+    const d=new DataView(new ArrayBuffer(46));d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x0800,true);d.setUint32(16,c,true);d.setUint32(20,f.data.length,true);d.setUint32(24,f.data.length,true);d.setUint16(28,nm.length,true);d.setUint32(42,off,true);
+    cd.push(d,nm);off+=30+nm.length+f.data.length}
+  let cs=0;cd.forEach(x=>cs+=x.byteLength||x.length);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e],{type:'application/zip'})}
+function salvar(bl,nome){const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function ebBaixar(ext){
+  const sel=ebItems.filter(i=>i.on);if(!sel.length)return ebMsg('Marque as imagens que quer baixar.');
+  ebMsg('Preparando '+sel.length+' imagem(ns)…');
+  const base=((S.T.title||'imovel').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))||'imovel',files=[];
+  for(let n=0;n<sel.length;n++){const i=sel[n];let bl=i.blob;
+    if(ext==='png'){const im=await createImageBitmap(i.blob),c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);bl=await new Promise(r=>c.toBlob(r,'image/png'))}
+    const nome=base+'-'+String(n+1).padStart(2,'0')+'.'+ext;files.push({name:nome,data:new Uint8Array(await bl.arrayBuffer()),blob:bl})}
+  if(files.length===1)salvar(files[0].blob,files[0].name);else salvar(zip(files),base+'-imagens-'+ext+'.zip');
+  ebMsg(files.length+' imagem(ns) em '+ext.toUpperCase()+' baixada(s).')}
+$('#ebJpg').onclick=()=>ebBaixar('jpg');$('#ebPng').onclick=()=>ebBaixar('png');
 $('#ebAdd').onclick=async()=>{
   const sel=ebItems.filter(i=>i.on);$('#ebAdd').disabled=true;ebMsg('Adicionando ao tour…');
   for(const i of sel){const n=S.photos.length;await addPhoto(i.blob);if(S.photos.length>n){S.photos[n].room=i.room||'';S.photos[n].whole=i.whole}}
