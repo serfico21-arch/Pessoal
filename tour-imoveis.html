@@ -4,6 +4,7 @@
   Fluxo único: 1 Tipo e logo → 2 Fotos → 3 Informações → 4 Prévia (arraste e edite) → Gravar.
   Dados e posições ficam salvos neste aparelho (localStorage). As fotos NÃO ficam salvas.
   Para trocar o número padrão do zap: Ctrl+F e procure 99350-9109.
+  Narração e música por IA: passo 3b (chave do Google AI Studio). Para mexer: Ctrl+F e procure AI=(function.
   Se algo quebrar no GitHub: abra o arquivo > "History" e volte a versão.
 -->
 <html lang="pt-BR">
@@ -24,6 +25,8 @@ h2{font-size:17px;margin:0 0 8px;color:var(--gold)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 label{display:block;font-size:13px;color:var(--soft);margin:10px 0 4px}
 input[type=text],select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0B111A;color:var(--ink);font-size:15px}
+input[type=password],textarea{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0B111A;color:var(--ink);font:inherit;font-size:15px}
+textarea{resize:vertical;min-height:110px}
 input[type=range]{width:100%;accent-color:var(--gold)}
 input[type=color]{width:56px;height:40px;border:0;background:none;padding:0}
 button,.btn{border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:600;cursor:pointer;background:#ffffff22;color:#fff;min-height:44px}
@@ -115,6 +118,31 @@ a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;co
         <div class="line"><input type="file" id="mIn" accept="audio/*"><button id="mX" style="display:none">Remover</button></div>
         <span class="h" id="mName"></span>
       </div>
+      <!-- 3b IA -->
+      <div class="card" id="aiCard">
+        <h2>3b · Narração e música com IA (Google AI Studio)</h2>
+        <p class="h">Gera a voz do vídeo e uma trilha original. Crie sua chave grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--gold)">aistudio.google.com/apikey</a>. A chave fica só neste aparelho.</p>
+        <label>Chave da API (Google AI Studio)</label>
+        <input type="password" id="aiKey" placeholder="AIza..." autocomplete="off">
+        <div class="ck"><input type="checkbox" id="aiSave"><label for="aiSave" style="margin:0;color:var(--ink)">Lembrar a chave neste aparelho</label></div>
+        <label>Modelo de voz</label>
+        <select id="aiModel"><option value="auto">Automático (tenta o mais novo primeiro)</option><option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS</option><option value="gemini-3.1-flash-tts-preview">Gemini 3.1 Flash TTS</option><option value="gemini-2.5-flash-preview-tts">Gemini 2.5 Flash TTS</option></select>
+        <label>Voz <span class="h">(30 vozes)</span></label><select id="aiVoz"></select>
+        <label>Estilo da locução <span class="h">(8 estilos)</span></label><select id="aiEst"></select>
+        <label>Roteiro pronto de marketing <span class="h">(24 roteiros, usam o título, preço, dados e zap do passo 3)</span></label>
+        <div class="line"><select id="aiRot" style="flex:1"></select><button id="aiFill">Aplicar</button></div>
+        <label>Texto da narração (você pode editar)</label>
+        <textarea id="aiTxt" rows="5" maxlength="1500" placeholder="Escolha um roteiro pronto ou escreva aqui."></textarea>
+        <div class="line" style="margin-top:8px"><button id="aiIA">✨ Escrever roteiro com IA</button><button id="aiAmo">🎙 Ouvir amostra da voz</button></div>
+        <label>Trilha de fundo <span class="h">(24 estilos, música gerada pelo Lyria)</span></label><select id="aiMus"></select>
+        <label>Volume da voz: <b id="vvV"></b>%</label><input type="range" id="aiVv" min="20" max="150">
+        <label>Volume da música: <b id="mvV"></b>%</label><input type="range" id="aiMv" min="0" max="100">
+        <div class="ck"><input type="checkbox" id="aiDuck"><label for="aiDuck" style="margin:0;color:var(--ink)">Baixar a música enquanto a voz fala</label></div>
+        <button class="big" id="aiAll">🎙🎵 Gerar narração + música</button>
+        <div class="line" style="margin-top:8px"><button id="aiGN">Só narração</button><button id="aiGM">Só música</button><button id="aiHear">▶ Ouvir / parar</button><button id="aiFit">Ajustar tempo das fotos à voz</button></div>
+        <div class="line" style="margin-top:8px"><button id="aiDN" style="display:none">⬇ Narração (WAV)</button><button id="aiDM" style="display:none">⬇ Música (WAV)</button><button id="aiX" style="display:none">Remover áudios</button></div>
+        <p class="h" id="aiMsg">A voz e a música geradas entram automaticamente na prévia e na gravação do vídeo.</p>
+      </div>
     </div>
     <!-- 4 -->
     <div class="side">
@@ -143,14 +171,14 @@ const cv=$('#cv'),g=cv.getContext('2d'),FONT='system-ui,Arial,sans-serif';
 let X=.6;
 const S={tour:'classico',mode:'imovel',inc:false,fit:false,bg:'#000000',dur:4,fmt:'v',zapOn:true,photos:[],music:null,
   T:{title:'',price:'',facts:'',zapT:'FALE COMIGO NO ZAP:',zapN:'(11) 99350-9109'}};
-const IT={mine:{x:.78,y:.07,s:1},bld:{x:.25,y:.07,s:1},title:{x:.5,y:.72,s:1},price:{x:.5,y:.78,s:1},facts:{x:.5,y:.83,s:1},zap:{x:.5,y:.915,s:1}};
+const IT={room:{x:.5,y:.17,s:1},mine:{x:.78,y:.07,s:1},bld:{x:.25,y:.07,s:1},title:{x:.5,y:.72,s:1},price:{x:.5,y:.78,s:1},facts:{x:.5,y:.83,s:1},zap:{x:.5,y:.915,s:1}};
 const DEF=JSON.parse(JSON.stringify(IT));
-const NAME={mine:'Minha logo',bld:'Logo da construtora',title:'Título',price:'Preço',facts:'Dados',zap:'Zap piscante'};
+const NAME={room:'Nome do cômodo',mine:'Minha logo',bld:'Logo da construtora',title:'Título',price:'Preço',facts:'Dados',zap:'Zap piscante'};
 const LG={mine:null,bld:null};
 const VID=document.createElement('video');VID.playsInline=true;VID.preload='auto';
 VID.addEventListener('seeked',()=>{if(!playing&&!recording)draw(tcur)});
 const vm=()=>S.mode==='video';
-let qf=1,VA=null;
+let qf=1,VA=null,curRoom='',roomA=1;
 let sel=null,playing=false,recording=false,cancel=false,tcur=0,t0=0,drag=null;
 
 /* ---------- salvar / carregar ---------- */
@@ -171,6 +199,7 @@ $('#xBld').onclick=()=>{LG.bld=null;rmLS('tv2logo_bld');$('#lgBld').value='';ui(
 /* ---------- o que aparece ---------- */
 function vis(k){
   if(IT[k].off)return false;
+  if(k==='room')return !!curRoom;
   if(k==='mine')return !!LG.mine&&(S.mode!=='bld'||S.inc);
   if(k==='bld')return !!LG.bld&&S.mode!=='imovel';
   if(k==='zap')return S.zapOn&&!!S.T.zapN.trim();
@@ -203,6 +232,7 @@ function item(k,t){
     g.drawImage(im,cx-w/2,cy-h/2,w,h);it.box=[cx-w/2,cy-h/2,w,h];return;
   }
   g.textAlign='center';g.textBaseline='middle';
+  if(k==='room'){const fs=W*.07*it.s;g.save();g.globalAlpha=roomA;g.font='700 '+fs+'px '+FONT;const m=Math.min(g.measureText(curRoom).width,W*.96);g.shadowColor='#000d';g.shadowBlur=12;g.fillStyle='#fff';g.fillText(curRoom,cx,cy,W*.96);g.restore();it.box=[cx-m/2,cy-fs/2,m,fs];return}
   if(k==='zap'){
     const fs=30*it.s*sc*(S.fmt==='h'?1.6:1);
     g.font='700 '+fs*.62+'px '+FONT;const m1=g.measureText(S.T.zapT).width;
@@ -220,7 +250,7 @@ function item(k,t){
   it.box=[cx-m/2,cy-fs/2,m,fs];
 }
 function draw(t){
-  const W=cv.width,H=cv.height,n=S.photos.length;
+  const W=cv.width,H=cv.height,n=S.photos.length;curRoom='';roomA=1;
   g.fillStyle=S.bg;g.fillRect(0,0,W,H);
   if(vm()){
     if(VID.readyState>=2&&VID.videoWidth){const k=(S.fit?Math.min:Math.max)(W/VID.videoWidth,H/VID.videoHeight),w=VID.videoWidth*k,h=VID.videoHeight*k;g.drawImage(VID,(W-w)/2,(H-h)/2,w,h)}
@@ -233,9 +263,7 @@ function draw(t){
     else photo(k,loc,tr);
     if(S.tour==='pano'&&tr<1){g.globalAlpha=Math.sin(tr*Math.PI)*.8;g.fillStyle='#fff';g.fillRect(0,0,W,H);g.globalAlpha=1}
     if(S.tour==='cinema'){g.fillStyle='#000';g.fillRect(0,0,W,H*.12);g.fillRect(0,H*.88,W,H*.12)}
-    const room=S.photos[k].room;
-    if(room&&loc<2){g.save();g.globalAlpha=Math.max(0,Math.min(1,loc/.3,(2-loc)/.4));g.textAlign='center';g.textBaseline='middle';
-      g.font='700 '+W*.07+'px '+FONT;g.shadowColor='#000d';g.shadowBlur=12;g.fillStyle='#fff';g.fillText(room,W/2,H*.17);g.restore()}
+    const room=S.photos[k].room,ed=!playing&&!recording;if(room&&(ed||loc<2)){curRoom=room;roomA=ed?1:Math.max(0,Math.min(1,loc/.3,(2-loc)/.4))}
   }else{g.fillStyle='#ffffff66';g.textAlign='center';g.textBaseline='middle';g.font='600 '+W*.045+'px '+FONT;g.fillText('Adicione as fotos (passo 2)',W/2,H*.4)}
   if(['title','price','facts','zap'].some(vis)){const gr=g.createLinearGradient(0,H*.6,0,H);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#000b');g.fillStyle=gr;g.fillRect(0,H*.6,W,H*.4)}
   for(const k of Object.keys(IT))if(vis(k))item(k,t);
@@ -260,11 +288,11 @@ $('#selReset').onclick=()=>{Object.assign(IT[sel],DEF[sel]);selUI();save();redra
 
 /* ---------- prévia ---------- */
 function upd(){const T=total();$('#scr').max=T;if(tcur>T)tcur=0;$('#tt').textContent=Math.round(T)+'s';redraw()}
-function stopPlay(){playing=false;if(vm())VID.pause();$('#bPlay').textContent='▶ Ver prévia'}
+function stopPlay(){AI.stop();playing=false;if(vm())VID.pause();$('#bPlay').textContent='▶ Ver prévia'}
 function play(){
   if(vm()?!VID.videoWidth:!S.photos.length)return alert(vm()?'Envie o vídeo primeiro.':'Adicione as fotos primeiro.');
   if(playing){stopPlay();return}
-  if(tcur>=total()-.05)tcur=0;playing=true;$('#bPlay').textContent='❚❚ Pausar';
+  if(tcur>=total()-.05)tcur=0;playing=true;if(AI.has())AI.prev(tcur);$('#bPlay').textContent='❚❚ Pausar';
   if(vm()){VID.currentTime=tcur;VID.play().catch(()=>{})}else t0=performance.now()-tcur*1000;
   requestAnimationFrame(tick);
 }
@@ -325,26 +353,26 @@ $('#bRec').onclick=async()=>{
   if(!cv.captureStream||!window.MediaRecorder)return alert('Este navegador não grava vídeo. Abra no Google Chrome.');
   stopPlay();sel=null;selUI();recording=true;cancel=false;
   $('#bRec').disabled=true;$('#bStop').style.display='';$('#res').style.display='none';
-  const stream=cv.captureStream(30);let ac=null,au=null;
-  if(S.music||vm()){
+  const stream=cv.captureStream(30);let ac=null,au=null;AI.dst=null;
+  if(S.music||vm()||AI.has()){
     ac=VA?VA.ac:new(window.AudioContext||window.webkitAudioContext)();const dst=ac.createMediaStreamDestination();
     if(vm()){if(!VA)VA={ac,src:ac.createMediaElementSource(VID)};VA.src.disconnect();VA.src.connect(dst)}
     if(S.music){au=new Audio(URL.createObjectURL(S.music));au.loop=true;const ms=ac.createMediaElementSource(au),gn=ac.createGain();gn.gain.value=vm()?.3:1;ms.connect(gn);gn.connect(dst)}
-    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+    dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));AI.dst=dst;
   }
   const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
   const TT=total(),vb=Math.max(2e5,Math.min(3e6,Math.floor(qf*9.3e6*8/TT)-96000));/* taxa calculada para o arquivo ficar abaixo de 10 MB */
   const mr=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:vb,audioBitsPerSecond:96000}:{videoBitsPerSecond:vb,audioBitsPerSecond:96000}),ch=[];
   mr.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
   mr.onstop=()=>{
-    recording=false;if(vm())VID.pause();if(au)au.pause();if(VA){VA.src.disconnect();VA.src.connect(VA.ac.destination)}else if(ac)ac.close();
+    recording=false;AI.stop();if(vm())VID.pause();if(au)au.pause();if(VA){VA.src.disconnect();VA.src.connect(VA.ac.destination)}else if(ac)ac.close();
     $('#bRec').disabled=false;$('#bStop').style.display='none';$('#bar').style.width='0';
     if(cancel){$('#msg').textContent='Gravação interrompida. Ajuste o que precisar e grave de novo.';redraw();return}
     const type=(mr.mimeType||mt||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm',bl=new Blob(ch,{type}),url=URL.createObjectURL(bl),mb=bl.size/1048576;
     $('#rv').src=url;$('#dl').href=url;$('#dl').download='tour-imovel.'+ext;$('#res').style.display='';
     let m='Pronto! '+mb.toFixed(1)+' MB.';if(bl.size>9.8e6){qf*=.7;m+=' Passou do limite de 10 MB: já reduzi a qualidade, toque em Gravar de novo.'}if(ext==='webm')m+=' Seu navegador gravou em WebM; atualize o Google Chrome para sair em MP4.';$('#msg').textContent=m;redraw();
   };
-  mr.start(500);if(ac)await ac.resume();if(au)au.play().catch(()=>{});
+  mr.start(500);if(ac)await ac.resume();if(au)au.play().catch(()=>{});if(ac&&AI.dst&&AI.has())AI.play(ac,AI.dst,0);
   if(vm()){if(VID.currentTime>.01)await new Promise(r=>{const f=()=>{VID.removeEventListener('seeked',f);r()};VID.addEventListener('seeked',f);VID.currentTime=0});VID.play().catch(()=>{})}
   const T=total(),st=performance.now();$('#msg').textContent='Gravando… mantenha esta aba aberta e na frente. A qualidade é ajustada para ficar abaixo de 10 MB.';
   (function loop(now){
@@ -354,6 +382,122 @@ $('#bRec').onclick=async()=>{
   })(st);
 };
 $('#bStop').onclick=()=>{cancel=true};
+
+/* ---------- IA do Google AI Studio: narração por voz + música de fundo ---------- */
+const AI=(function(){
+const VOZ='Zephyr:F:Brilhante|Puck:M:Animado|Charon:M:Informativo|Kore:F:Firme|Fenrir:M:Empolgado|Leda:F:Jovem|Orus:M:Firme|Aoede:F:Leve|Callirrhoe:F:Descontraída|Autonoe:F:Radiante|Enceladus:M:Suave|Iapetus:M:Claro|Umbriel:M:Tranquilo|Algieba:M:Macio|Despina:F:Macia|Erinome:F:Clara|Algenib:M:Rouco|Rasalgethi:M:Informativo|Laomedeia:F:Animada|Achernar:F:Suave|Alnilam:M:Firme|Schedar:M:Equilibrado|Gacrux:F:Madura|Pulcherrima:F:Direta|Achird:M:Amigável|Zubenelgenubi:M:Casual|Vindemiatrix:F:Gentil|Sadachbia:M:Vivaz|Sadaltager:M:Especialista|Sulafat:F:Calorosa'.split('|').map(s=>s.split(':'));
+const EST=[['Empolgante e vibrante','empolgado, vibrante e cheio de energia, como em um anúncio de lançamento'],['Luxuoso e sofisticado','elegante, calmo e sofisticado, com voz de alto padrão'],['Urgente e persuasivo','urgente e convincente, com ritmo rápido e chamada para ação forte'],['Caloroso e familiar','caloroso, acolhedor e sorridente, como quem fala com uma família'],['Confiante e profissional','confiante, firme e profissional, transmitindo segurança'],['Sussurro exclusivo','em tom de segredo exclusivo, voz baixa e próxima, sussurrada'],['Locutor de rádio','como locutor de rádio, animado e marcante'],['Narrador de cinema','como narrador de trailer de cinema, grave e dramático']];
+const ROT=[['Abertura impactante','Imagine acordar todos os dias em {t}. {f}. Isso não é um sonho distante, é a sua próxima conquista. Conheça agora.'],['Sonho da casa própria','Chega de aluguel! A chance de ter o seu cantinho chegou. {t}, com {f}. Seu futuro começa aqui.'],['Oportunidade única','Atenção! {t} por {p}. Oportunidades assim não aparecem toda hora. Chame agora no zap {z}.'],['Para quem decide rápido','Oportunidade para quem decide rápido! {t}. {f}. Fale agora: {z}.'],['Família feliz','Um lar para seus filhos crescerem felizes. {t}: {f}. A vida em família merece começar hoje.'],['Luxo e sofisticação','Sofisticação em cada detalhe. {t}. {f}. Um endereço à altura de quem exige o melhor.'],['Investidor','Investir em imóvel é uma forma inteligente de proteger o seu patrimônio. {t} por {p}. Fale comigo: {z}.'],['Primeiro imóvel','Seu primeiro imóvel está mais perto do que você imagina. {t}, por {p}. Vamos conversar?'],['Facilidade de pagamento','Condições facilitadas para caber no seu orçamento. {t}, a partir de {p}. Simule agora no zap {z}.'],['Localização','Localização pensada para a sua rotina, perto do que importa. {t}. {f}. Praticidade e qualidade de vida.'],['Lazer e bem-estar','Lazer e bem-estar para toda a família! {t}. {f}. Venha viver essa experiência.'],['Manhã dos sonhos','Imagine o sol entrando pela janela, o café na mesa e a sensação de estar em casa. É assim em {t}. {f}.'],['Região em valorização','Uma região que cresce e se valoriza! {t}. {f}. Por {p}. Hora de olhar com carinho.'],['Sussurro exclusivo','Psiu... esta oportunidade é especial. {t}. {f}. Fale comigo e conheça as condições. {z}.'],['Realize o sonho','Todo dia, famílias realizam o sonho da casa própria. Agora pode ser a sua vez. {t} por {p}. Fale comigo: {z}.'],['Convite para visita','Venha conhecer de perto. Agende hoje a sua visita a {t} e se apaixone pelo que vai ver.'],['Lançamento','É lançamento! {t}. {f}. Valor: {p}. Condições especiais para quem chamar primeiro.'],['Estilo rádio','Atenção, quem procura imóvel! {t}, por {p}! {f}! Corre e chama no zap {z}!'],['Trailer de cinema','Algumas casas são só paredes. Outras são histórias. {t}. {f}. Escreva a sua história aqui.'],['Segurança e conforto','Segurança, conforto e tranquilidade para você descansar. {t}. {f}. O seu refúgio depois de um dia cheio.'],['Estilo de vida','Espaço para trabalhar, relaxar e receber os amigos. {t}. {f}. Um estilo de vida do jeito que você merece.'],['Fechamento forte','Não deixe para depois. {t}, por {p}. Toque no botão e chame agora no zap {z}.'],['Construtora de confiança','Compre com segurança e acompanhamento de perto. {t}. {f}. Fale comigo e tire todas as dúvidas.'],['Mensagem curta','{t}. {f}. {p}. Fale comigo: {z}.']];
+const MUS=[['Luxo cinematográfico','Orchestral Score+Piano Ballad+Ethereal Ambience',80],['Lançamento épico','Orchestral Score+Epic Drums+Uplifting',110],['Piano elegante','Piano Ballad+Strings+Warm',72],['Chillout lounge','Chillout+Deep House+Smooth',100],['Bossa nova sofisticada','Bossa Nova+Nylon Guitar+Soft Percussion',96],['Deep house moderno','Deep House+Warm Pads+Groovy Bassline',120],['Corporativo inspirador','Uplifting Corporate+Acoustic Guitar+Hopeful Piano',105],['Acústico familiar','Acoustic Guitar+Folk+Warm Happy',100],['Pop animado','Upbeat Pop+Claps+Bright Synths',118],['Jazz suave','Smooth Jazz+Saxophone+Brushed Drums',90],['Synthpop brilhante','Synthpop+Shimmering+Uplifting',112],['Neo-soul elegante','Neo-Soul+Rhodes Piano+Mellow',88],['Lo-fi aconchegante','Lo-Fi Hip Hop+Cozy+Mellow Keys',80],['Latin pop leve','Latin Pop+Nylon Guitar+Light Percussion',100],['Samba-jazz','Samba+Jazz Fusion+Acoustic Guitar',105],['MPB acústica','Acoustic Guitar+Brazilian Folk+Warm',92],['Ambiente relaxante','Ambient+Ethereal+Soft Pads',70],['Tropical house','Tropical House+Bright Plucks+Feel Good',110],['Orquestra emocionante','Orchestral Score+Strings+Emotional',76],['Eletrônico moderno','Minimal Techno+Clean Synths+Driving',124],['Funk e groove','Disco Funk+Groovy Bass+Upbeat',112],['Violão e flauta','Acoustic Guitar+Flute+Peaceful',84],['Trailer inspirador','Cinematic+Build Up+Powerful Drums',100],['Reggae leve','Reggae+Chill+Sunny',90]];
+const MODELOS=['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+const A={nar:null,mus:null,nodes:[],pc:null,dst:null};
+const Lg=k=>LS('tv2ai_'+k),Ls=(k,v)=>LS('tv2ai_'+k,v);
+const msg=t=>{$('#aiMsg').textContent=t};
+const key=()=>$('#aiKey').value.trim();
+const opts=(el,arr,f)=>{$(el).innerHTML=arr.map(f).join('')};
+
+/* áudio: PCM -> AudioBuffer, WAV */
+function i16(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Int16Array(u.buffer,0,u.length>>1)}
+function mk(parts,ch,rate,maxS){let n=0;parts.forEach(p=>n+=p.length);n=Math.floor(n/ch);if(maxS)n=Math.min(n,Math.floor(maxS*rate));
+  const b=new AudioBuffer({numberOfChannels:ch,length:n,sampleRate:rate}),d=[];for(let c=0;c<ch;c++)d.push(b.getChannelData(c));
+  let i=0;for(const p of parts)for(let j=0;j<p.length&&i<n*ch;j++,i++)d[i%ch][(i/ch)|0]=p[j]/32768;return b}
+function fade(b,fi,fo){for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c),a=Math.floor(fi*b.sampleRate),z=Math.floor(fo*b.sampleRate);
+  for(let i=0;i<a&&i<d.length;i++)d[i]*=i/a;for(let i=0;i<z&&i<d.length;i++)d[d.length-1-i]*=i/z}}
+function wav(b){const ch=b.numberOfChannels,n=b.length,r=b.sampleRate,o=new DataView(new ArrayBuffer(44+n*ch*2)),w=(p,s)=>{for(let i=0;i<s.length;i++)o.setUint8(p+i,s.charCodeAt(i))};
+  w(0,'RIFF');o.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,ch,true);o.setUint32(24,r,true);o.setUint32(28,r*ch*2,true);o.setUint16(32,ch*2,true);o.setUint16(34,16,true);w(36,'data');o.setUint32(40,n*ch*2,true);
+  const d=[];for(let c=0;c<ch;c++)d.push(b.getChannelData(c));let p=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){o.setInt16(p,Math.max(-1,Math.min(1,d[c][i]))*32767,true);p+=2}
+  return new Blob([o],{type:'audio/wav'})}
+function baixar(b,nome){const a=document.createElement('a');a.href=URL.createObjectURL(wav(b));a.download=nome;document.body.appendChild(a);a.click();a.remove()}
+
+/* narração: Gemini TTS */
+async function tts(text,voice,estilo){
+  const ms=$('#aiModel').value==='auto'?MODELOS:[$('#aiModel').value];let last='';
+  for(const m of ms){
+    const novo=m.includes('3.8');
+    const body=novo?{contents:[{role:'user',parts:[{text,speech_metadata:{style:estilo}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}}
+      :{contents:[{parts:[{text:'Fale em português do Brasil, '+estilo+': '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}};
+    let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify(body)})}catch(e){throw new Error('Sem conexão com o Google.')}
+    const t=await r.text();
+    if(r.ok){let j=null;try{j=JSON.parse(t)}catch(e){}
+      const p=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&(j.candidates[0].content.parts||[]).find(x=>x.inlineData);
+      if(p){const rate=+((p.inlineData.mimeType||'').match(/rate=(\d+)/)||[0,24000])[1];return mk([i16(p.inlineData.data)],1,rate)}
+      last='sem áudio na resposta';continue}
+    last=t;if(r.status===429||r.status===401||r.status===403||/API key/i.test(t))break;
+  }
+  throw new Error(/429|quota|RESOURCE_EXHAUSTED/i.test(last)?'Limite de uso do Google atingido. Espere um pouco e tente de novo.':/API key|401|403|PERMISSION/i.test(last)?'Chave inválida ou sem permissão.':'Erro do Google: '+last.slice(0,160));
+}
+
+/* música: Lyria RealTime (WebSocket) */
+function musica(secs,idx){return new Promise((ok,no)=>{
+  const [,tags,bpm]=MUS[idx],pr=tags.split('+').map((t,i)=>({text:t.trim(),weight:i?0.6:1})),need=secs*48000*4,parts=[],vers=['v1beta','v1alpha'];
+  let got=0,vi=0,fim=false,rec=false,tm=null;
+  function fin(ws){if(fim)return;fim=true;clearTimeout(tm);try{ws.close()}catch(e){}
+    if(got<48000*4*3)return no(new Error('A música não chegou. Confira se sua chave tem acesso ao Lyria RealTime.'));
+    const b=mk(parts,2,48000,secs);fade(b,.3,1.5);ok(b)}
+  function abrir(){
+    const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.'+vers[vi]+'.GenerativeService.BidiGenerateMusic?key='+encodeURIComponent(key()));ws.binaryType='arraybuffer';
+    let tentou=false;const retry=()=>{if(tentou||fim)return;tentou=true;if(!rec&&vi<vers.length-1){vi++;abrir()}else fin(ws)};
+    clearTimeout(tm);tm=setTimeout(()=>fin(ws),(secs+45)*1000);
+    ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/lyria-realtime-exp'}}));
+    ws.onmessage=e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(x){return}
+      if(m.setupComplete){ws.send(JSON.stringify({clientContent:{weightedPrompts:pr}}));ws.send(JSON.stringify({musicGenerationConfig:{bpm,density:.6,brightness:.6}}));ws.send(JSON.stringify({playbackControl:'PLAY'}))}
+      const c=m.serverContent&&m.serverContent.audioChunks;
+      if(c){for(const k of c){const p=i16(k.data);parts.push(p);got+=p.length*2}rec=true;msg('Gerando música… '+Math.min(100,Math.round(got/need*100))+'%');if(got>=need)fin(ws)}};
+    ws.onerror=retry;ws.onclose=retry;
+  }
+  abrir()})}
+
+/* tocar / parar (prévia e gravação) */
+function stop(){A.nodes.forEach(n=>{try{n.stop()}catch(e){}});A.nodes=[]}
+function play(ac,dst,off){stop();off=off||0;const now=ac.currentTime+.05,d0=.6;let a=0,b=0;
+  if(A.nar){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=A.nar;g.gain.value=+$('#aiVv').value/100;s.connect(g);g.connect(dst);
+    if(off<=d0){a=d0-off;s.start(now+a);b=a+A.nar.duration}else{s.start(now,off-d0);b=A.nar.duration-(off-d0)}A.nodes.push(s)}
+  if(A.mus){const s=ac.createBufferSource(),g=ac.createGain(),v=+$('#aiMv').value/100;s.buffer=A.mus;s.loop=true;s.connect(g);g.connect(dst);g.gain.setValueAtTime(v,now);
+    if(A.nar&&$('#aiDuck').checked){const lo=v*.28;g.gain.setValueAtTime(v,now+a);g.gain.linearRampToValueAtTime(lo,now+a+.4);g.gain.setValueAtTime(lo,now+Math.max(b,a+.4));g.gain.linearRampToValueAtTime(v,now+Math.max(b,a+.4)+1.2)}
+    s.start(now,off%A.mus.duration);A.nodes.push(s)}}
+function prev(off){const C=window.AudioContext||window.webkitAudioContext;A.pc=A.pc||new C();A.pc.resume();play(A.pc,A.pc.destination,off||0)}
+function playBuf(b){stop();const C=window.AudioContext||window.webkitAudioContext;A.pc=A.pc||new C();A.pc.resume();const s=A.pc.createBufferSource();s.buffer=b;s.connect(A.pc.destination);s.start();A.nodes.push(s)}
+
+/* roteiro e interface */
+function roteiro(i){const T=S.T,v={t:T.title||'este imóvel',p:T.price||'um valor especial',f:T.facts||'espaço e conforto de sobra',z:T.zapN||'o número na tela'};
+  return ROT[i][1].replace(/\{(\w)\}/g,(m,k)=>v[k])}
+function info(){const n=A.nar?A.nar.duration:0,m=A.mus?A.mus.duration:0;$('#aiDN').style.display=A.nar?'':'none';$('#aiDM').style.display=A.mus?'':'none';$('#aiX').style.display=A.nar||A.mus?'':'none';
+  let t='Narração: '+(n?n.toFixed(1)+' s':'—')+' · Música: '+(m?m.toFixed(0)+' s (repete se precisar)':'—')+' · Vídeo: '+total().toFixed(1)+' s.';
+  if(n&&n+.6>total()+.2)t+=' A voz é maior que o vídeo: use "Ajustar tempo das fotos à voz".';msg(t)}
+let busy=false;
+async function run(fn){if(busy)return;if(!key())return msg('Cole sua chave do Google AI Studio acima.');busy=true;document.querySelectorAll('#aiCard button').forEach(b=>b.disabled=true);
+  try{await fn()}catch(e){msg('⚠ '+(e.message||e))}busy=false;document.querySelectorAll('#aiCard button').forEach(b=>b.disabled=false)}
+const estilo=()=>EST[+$('#aiEst').value][1],voz=()=>VOZ[+$('#aiVoz').value][0];
+const gerarN=async()=>{const tx=$('#aiTxt').value.trim();if(!tx)throw new Error('Escreva ou escolha o texto da narração.');msg('Gerando a voz…');A.nar=await tts(tx,voz(),estilo());info()};
+const gerarM=async()=>{const secs=Math.max(15,Math.min(60,Math.ceil(total())+2));msg('Conectando ao gerador de música…');A.mus=await musica(secs,+$('#aiMus').value);info()};
+
+opts('#aiVoz',VOZ,(v,i)=>'<option value="'+i+'">'+v[0]+' · '+(v[1]==='F'?'Feminina':'Masculina')+' · '+v[2]+'</option>');
+opts('#aiEst',EST,(v,i)=>'<option value="'+i+'">'+v[0]+'</option>');
+opts('#aiRot',ROT,(v,i)=>'<option value="'+i+'">'+(i+1)+'. '+v[0]+'</option>');
+opts('#aiMus',MUS,(v,i)=>'<option value="'+i+'">'+(i+1)+'. '+v[0]+' ('+v[2]+' bpm)</option>');
+['aiModel','aiVoz','aiEst','aiRot','aiMus'].forEach(id=>{const e=$('#'+id),v=Lg(id);if(v!==null&&[...e.options].some(o=>o.value===v))e.value=v;e.onchange=()=>Ls(id,e.value)});
+const kk=Lg('key');if(kk){$('#aiKey').value=kk;$('#aiSave').checked=true}
+$('#aiSave').onchange=$('#aiKey').oninput=()=>{if($('#aiSave').checked)Ls('key',key());else rmLS('tv2ai_key')};
+[['aiVv','vvV',100],['aiMv','mvV',30]].forEach(([id,lb,d])=>{const e=$('#'+id),v=Lg(id);e.value=v!==null?v:d;$('#'+lb).textContent=e.value;e.oninput=()=>{$('#'+lb).textContent=e.value;Ls(id,e.value)}});
+$('#aiDuck').checked=Lg('duck')!=='0';$('#aiDuck').onchange=e=>Ls('duck',e.target.checked?'1':'0');
+$('#aiTxt').value=Lg('txt')||'';$('#aiTxt').oninput=e=>Ls('txt',e.target.value);
+$('#aiFill').onclick=()=>{$('#aiTxt').value=roteiro(+$('#aiRot').value);Ls('txt',$('#aiTxt').value)};
+$('#aiAll').onclick=()=>run(async()=>{await gerarN();await gerarM()});
+$('#aiGN').onclick=()=>run(gerarN);$('#aiGM').onclick=()=>run(gerarM);
+$('#aiAmo').onclick=()=>run(async()=>{msg('Gerando amostra…');playBuf(await tts('Olá! Eu sou a voz que vai apresentar o seu imóvel com muito entusiasmo.',voz(),estilo()));msg('Tocando a amostra da voz '+voz()+'.')});
+$('#aiIA').onclick=()=>run(async()=>{msg('Escrevendo o roteiro…');const T=S.T;
+  const p='Escreva um roteiro de narração em português do Brasil, de 25 a 35 segundos (80 a 100 palavras), para o vídeo de um corretor de imóveis. Tom: '+estilo()+'. Imóvel: '+(T.title||'não informado')+'. Preço: '+(T.price||'não informado')+'. Dados: '+(T.facts||'não informados')+'. Telefone: '+(T.zapN||'não informado')+'. Seja envolvente e convincente, abra com um gancho forte e termine com chamada para ação. Não invente características que não foram informadas. Devolva somente o texto falado, sem títulos, emojis ou asteriscos.';
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify({contents:[{parts:[{text:p}]}]})});
+  const j=await r.json();const tx=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
+  if(!tx)throw new Error('Não consegui escrever o roteiro: '+((j.error&&j.error.message)||'resposta vazia').slice(0,140));
+  $('#aiTxt').value=tx;Ls('txt',tx);msg('Roteiro pronto. Edite se quiser e gere a narração.')});
+$('#aiHear').onclick=()=>{if(!A.nar&&!A.mus)return msg('Gere a narração e/ou a música primeiro.');if(A.nodes.length)stop();else prev(0)};
+$('#aiFit').onclick=()=>{if(!A.nar)return msg('Gere a narração primeiro.');if(vm())return msg('No modo vídeo o tempo é o do próprio vídeo.');const n=S.photos.length;if(!n)return msg('Adicione as fotos primeiro.');
+  const d=Math.min(8,Math.max(2,Math.ceil(((A.nar.duration+1.5-X)/n+X)*2)/2));S.dur=d;$('#dur').value=d;$('#durV').textContent=d;save();upd();info()};
+$('#aiDN').onclick=()=>baixar(A.nar,'narracao.wav');$('#aiDM').onclick=()=>baixar(A.mus,'musica.wav');
+$('#aiX').onclick=()=>{stop();A.nar=A.mus=null;info()};
+return{has:()=>!!(A.nar||A.mus),play,prev,stop,A};
+})();
 
 /* ---------- ebook da construtora (leitor de PDF aproveitado do arquivo antigo) ---------- */
 const EB=(function(){
