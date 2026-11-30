@@ -391,16 +391,23 @@ function mostrar(i){
    e o WhatsApp aceitar todas. A foto continua boa para anúncio. */
 function diminuir(f){
   return new Promise(ok=>{
-    const url = URL.createObjectURL(f), img = new Image();
+    let fim = false, url = null;
+    const fecha = r=>{ if(fim) return; fim = true; clearTimeout(t); if(url) URL.revokeObjectURL(url); ok(r); };
+    const t = setTimeout(()=>fecha(f), 15000); /* se travar, segue com a foto original */
+    url = URL.createObjectURL(f);
+    const img = new Image();
     img.onload = ()=>{
-      const M = 1600, k = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img, 0, 0, w, h);
-      URL.revokeObjectURL(url);
-      c.toBlob(b=>{ ok(b && b.size < f.size ? new File([b], f.name.replace(/\.[^.]+$/,'') + '.jpg', {type:'image/jpeg'}) : f); }, 'image/jpeg', 0.82);
+      try {
+        const M = 1600, k = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d');
+        if(!x){ fecha(f); return; }
+        x.drawImage(img, 0, 0, w, h);
+        c.toBlob(b=>{ c.width = c.height = 0; fecha(b && b.size < f.size ? new File([b], f.name.replace(/\.[^.]+$/,'') + '.jpg', {type:'image/jpeg'}) : f); }, 'image/jpeg', 0.82);
+      } catch(e){ fecha(f); }
     };
-    img.onerror = ()=>{ URL.revokeObjectURL(url); ok(f); };
+    img.onerror = ()=>fecha(f);
     img.src = url;
   });
 }
