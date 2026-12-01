@@ -2030,6 +2030,7 @@ $("tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tab]"); 
 
 /* ---------- Versão 43: fiado da barbearia ---------- */
 let bbF=null;
+function bbPixLink(valor,d){ const u=new URL(ljPixLink(valor,d)); u.searchParams.set("k","b"); return u.href; }
 const bbFalta = f => Math.max(0, Math.round((Number(f.valor)-Number(f.abatido||0))*100)/100);
 const bbDe = id => (bbF||[]).find(f=>f.agenda_id===id);
 async function bbCarregar(quieto){
@@ -2039,7 +2040,7 @@ async function bbCarregar(quieto){
   bbRender();
 }
 const bbMsgCobra = f => { const falta=bbFalta(f), pg=Number(f.abatido||0);
-  return `Olá ${f.nome}! ✂️ *Espaço Barber Shop R-17*\n\nLembrete do seu fiado:\n• ${f.servico||"Serviço"} (${fmtCurta(f.data)})\n• Valor: ${brl(Number(f.valor))}${pg?`\n• Já pagou: ${brl(pg)}`:""}\n\n*Falta: ${brl(falta)}*\n\n💠 Para pagar no *Pix*, toque no link abaixo e depois em *COPIAR PIX*. Pode pagar tudo ou uma parte:\n${ljPixLink(falta,(f.servico||"Servico")+" R-17")}\n\nDepois é só mandar o comprovante por aqui. Obrigado! 🙏\n\n— *Barber R-17*`; };
+  return `Olá ${f.nome}! ✂️ *Espaço Barber Shop R-17*\n\nLembrete do seu fiado:\n• ${f.servico||"Serviço"} (${fmtCurta(f.data)})\n• Valor: ${brl(Number(f.valor))}${pg?`\n• Já pagou: ${brl(pg)}`:""}\n\n*Falta: ${brl(falta)}*\n\n💠 Para pagar no *Pix*, toque no link abaixo e depois em *COPIAR PIX*. Pode pagar tudo ou uma parte:\n${bbPixLink(falta,(f.servico||"Servico")+" R-17")}\n\nOu use a chave Pix (CPF): *39323987859*\n\nDepois é só mandar o comprovante por aqui. Obrigado! 🙏\n\n— *Barber R-17*`; };
 function bbRender(){
   const lista=bbF||[], abertos=lista.filter(f=>!f.pago), pagos=lista.filter(f=>f.pago), tot=abertos.reduce((t,f)=>t+bbFalta(f),0);
   if($("bbHomeTxt")) $("bbHomeTxt").textContent = abertos.length ? `· ${abertos.length} devendo ${brl(tot)}` : "";
@@ -2627,7 +2628,7 @@ const ehApp = matchMedia("(display-mode: standalone)").matches || navigator.stan
 if(ehApp){ const ab=$("abertura"); ab.querySelector(".ab-logo").innerHTML=document.querySelector(".herologo").outerHTML.replace('class="herologo"','');
   ab.classList.add("on"); setTimeout(()=>{ ab.classList.add("sai"); setTimeout(()=>ab.remove(),550); },1800); }
 /* versão do site: muda a cada atualização. O app confere sozinho e atualiza. */
-const VERSAO="43";
+const VERSAO="44";
 $("versaoTag").textContent="Versão "+VERSAO;
 function atualizarAgora(){ const u=new URL(location.href); u.searchParams.set("v",Date.now()); u.searchParams.delete("parar"); location.replace(u.href); }
 $("novaVersao").addEventListener("click",atualizarAgora);
