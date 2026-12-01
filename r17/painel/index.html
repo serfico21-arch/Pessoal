@@ -799,6 +799,7 @@ footer{border-top:1px solid var(--line)}
               <button type="button" class="btn btn-line" data-ir="site" style="grid-column:1/-1">📣 Postar no site (avisos, fotos, vídeos)</button>
               <button type="button" class="btn btn-y" id="homeConvite" style="grid-column:1/-1">📤 Mandar o site para o cliente</button>
             </div>
+            <button type="button" class="btn btn-red" id="btnFechar" style="width:100%;margin-top:18px;font-size:1.2rem;padding:16px">⏻ SAIR DO APP</button>
           </div>
 
           <div class="tab lj" data-painel="loja" hidden>
@@ -1973,6 +1974,26 @@ function abrirAba(t){
   window.scrollTo(0,0);
 }
 $("voltar").addEventListener("click",()=>{ if(abaAtual==="loja" && ljAba!=="inicio"){ ljMostrar("inicio"); return; } abrirAba(PAI[abaAtual]||"inicio"); });
+/* Versão 40: o botão Voltar do celular só volta de tela. O app só fecha no botão SAIR. */
+let saindoApp=false;
+function travaVoltar(){ if(saindoApp) return; if(!(history.state&&history.state.r17)) history.pushState({r17:1},"",location.href); }
+travaVoltar();
+document.addEventListener("pointerdown",travaVoltar,{capture:true});
+window.addEventListener("popstate",()=>{
+  if(saindoApp) return;
+  if(!$("ljEd")?.hidden){ ljEdFechar(); }
+  else if(abaAtual==="loja" && ljAba!=="inicio") ljMostrar("inicio");
+  else if(abaAtual!=="inicio") abrirAba(PAI[abaAtual]||"inicio");
+  else { $("toast").textContent="Para fechar o app, toque em ⏻ SAIR DO APP."; $("toast").hidden=false; clearTimeout(travaVoltar.t); travaVoltar.t=setTimeout(()=>{ $("toast").hidden=true; },3500); }
+  travaVoltar();
+});
+$("btnFechar").addEventListener("click",()=>{
+  saindoApp=true; try{ window.close(); }catch(_){}
+  setTimeout(()=>{ if(document.visibilityState==="hidden") return;
+    if(history.state&&history.state.r17) history.back();
+    $("toast").textContent="Pronto. Agora aperte o Voltar do celular uma vez para fechar."; $("toast").hidden=false;
+    setTimeout(()=>{ $("toast").hidden=true; saindoApp=false; travaVoltar(); },8000); },400);
+});
 $("admBody").addEventListener("click",e=>{ const b=e.target.closest("[data-ir]"); if(!b) return; if(b.id==="homePed") pararAlarme(); abrirAba(b.dataset.ir); });
 $("tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tab]"); if(b) abrirAba(b.dataset.tab); });
 
@@ -2524,7 +2545,7 @@ const ehApp = matchMedia("(display-mode: standalone)").matches || navigator.stan
 if(ehApp){ const ab=$("abertura"); ab.querySelector(".ab-logo").innerHTML=document.querySelector(".herologo").outerHTML.replace('class="herologo"','');
   ab.classList.add("on"); setTimeout(()=>{ ab.classList.add("sai"); setTimeout(()=>ab.remove(),550); },1800); }
 /* versão do site: muda a cada atualização. O app confere sozinho e atualiza. */
-const VERSAO="39";
+const VERSAO="40";
 $("versaoTag").textContent="Versão "+VERSAO;
 function atualizarAgora(){ const u=new URL(location.href); u.searchParams.set("v",Date.now()); u.searchParams.delete("parar"); location.replace(u.href); }
 $("novaVersao").addEventListener("click",atualizarAgora);
