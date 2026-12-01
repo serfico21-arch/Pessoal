@@ -259,3 +259,130 @@ begin
 end $$;
 
 grant execute on function public.lj_fiado_abater(uuid,uuid,numeric,date) to anon, authenticated;
+
+
+-- R-17 Versão 43: FIADO DA BARBEARIA (serviço feito, cliente paga depois, pode pagar aos poucos).
+-- Só cria coisas novas (bb_*). Não muda nem apaga nada da agenda. Cada pagamento entra no Caixa no dia em que foi pago.
+create table if not exists public.bb_fiado(
+  id uuid primary key default gen_random_uuid(),
+  loja_id text not null,
+  agenda_id uuid,
+  data date not null,
+  hora text,
+  nome text not null,
+  fone text,
+  servico text,
+  barbeiro text,
+  preco numeric(10,2) not null default 0,
+  valor numeric(10,2) not null default 0,
+  abatido numeric(10,2) not null default 0,
+  pago boolean not null default false,
+  pago_em date,
+  cancelado boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+create table if not exists public.bb_fiado_pag(
+  id uuid primary key default gen_random_uuid(),
+  loja_id text not null,
+  fiado_id uuid not null,
+  data date not null,
+  valor numeric(10,2) not null,
+  cancelado boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+create index if not exists bb_fiado_loja on public.bb_fiado(loja_id,pago);
+create index if not exists bb_fiado_pag_loja on public.bb_fiado_pag(loja_id,data);
+alter table public.bb_fiado enable row level security;
+alter table public.bb_fiado_pag enable row level security;
+revoke all on public.bb_fiado, public.bb_fiado_pag from anon, authenticated;
+
+-- anotar fiado a partir de um agendado (não mexe na agenda)
+create or replace function public.bb_fiado_anotar(p_token uuid, p_agenda uuid, p_valor numeric)
+returns uuid language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); a record; v uuid;
+begin
+  if coalesce(p_valor,0)<=0 then raise exception 'dados'; end if;
+  select * into a from public.agenda where id=p_agenda and loja_id=l;
+  if a.id is null or a.recebido then raise exception 'dados'; end if;
+  select id into v from public.bb_fiado where agenda_id=p_agenda and loja_id=l and not cancelado;
+  if v is not null then return v; end if;
+  insert into public.bb_fiado(loja_id,agenda_id,data,hora,nome,fone,servico,barbeiro,preco,valor)
+  values(l,a.id,a.data,to_char(a.hora,'HH24:MI'),a.nome,a.fone,a.servico,a.barbeiro,coalesce(a.preco,0),p_valor) returning id into v;
+  return v;
+end $$;
+
+-- lista: fiados em aberto + quitados nos últimos 60 dias, com os pagamentos
+create or replace function public.bb_fiado_lista(p_token uuid)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare l text := public._sessao(p_token);
+begin
+  return coalesce((select jsonb_agg(to_jsonb(f) || jsonb_build_object('pagtos',
+      coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'data',p.data,'valor',p.valor) order by p.data,p.criado_em) from public.bb_fiado_pag p where p.fiado_id=f.id and p.loja_id=l and not p.cancelado),'[]'))
+      order by f.pago, f.data desc, f.criado_em desc)
+    from public.bb_fiado f where f.loja_id=l and not f.cancelado and (not f.pago or f.pago_em >= current_date-60)),'[]');
+end $$;
+
+-- pagou (tudo ou uma parte)
+create or replace function public.bb_fiado_abater(p_token uuid, p_id uuid, p_valor numeric, p_data date)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); f record; falta numeric; fim boolean; d date := coalesce(p_data,current_date);
+begin
+  select * into f from public.bb_fiado where id=p_id and loja_id=l and not pago and not cancelado for update;
+  if f.id is null then return; end if;
+  falta := greatest(f.valor-f.abatido,0);
+  if coalesce(p_valor,0)<=0 or p_valor > falta+0.005 then raise exception 'dados'; end if;
+  fim := p_valor >= falta-0.005;
+  insert into public.bb_fiado_pag(loja_id,fiado_id,data,valor) values(l,f.id,d,p_valor);
+  update public.bb_fiado set abatido=abatido+p_valor, pago=fim, pago_em=case when fim then d else null end where id=f.id;
+end $$;
+
+-- desfazer um pagamento lançado errado (não apaga, só marca)
+create or replace function public.bb_pag_cancelar(p_token uuid, p_id uuid)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); p record;
+begin
+  update public.bb_fiado_pag set cancelado=true where id=p_id and loja_id=l and not cancelado returning * into p;
+  if p.id is null then return; end if;
+  update public.bb_fiado set abatido=greatest(abatido-p.valor,0), pago=false, pago_em=null where id=p.fiado_id and loja_id=l;
+end $$;
+
+-- fiado anotado errado: só esconde (se ainda não pagou nada)
+create or replace function public.bb_fiado_cancelar(p_token uuid, p_id uuid)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token);
+begin
+  if exists(select 1 from public.bb_fiado_pag where fiado_id=p_id and loja_id=l and not cancelado) then raise exception 'dados'; end if;
+  update public.bb_fiado set cancelado=true where id=p_id and loja_id=l and not pago;
+end $$;
+
+-- mudar o WhatsApp de quem deve
+create or replace function public.bb_fiado_fone(p_token uuid, p_id uuid, p_fone text)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token);
+begin
+  update public.bb_fiado set fone=nullif(left(regexp_replace(coalesce(p_fone,''),'\D','','g'),15),'') where id=p_id and loja_id=l;
+end $$;
+
+-- Caixa: igual a antes (agenda executada pelo dia do atendimento) + pagamentos de fiado pelo dia do pagamento
+create or replace function public.adm_caixa(p_token uuid, p_de date, p_ate date)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare l text := public._sessao(p_token);
+begin
+  return jsonb_build_object(
+    'entradas', coalesce((select jsonb_agg(e order by e->>'data', e->>'hora') from (
+        select jsonb_build_object('data',x.data,'marcado',x.data,'recebido_em',x.recebido_em,'hora',to_char(x.hora,'HH24:MI'),'servico',x.servico,'barbeiro',x.barbeiro,
+          'nome',x.nome,'valor',coalesce(x.valor,x.preco),'preco',x.preco,'vip',x.vip) e
+        from (select a.*, coalesce(c.vip,false) as vip
+              from public.agenda a left join public.clientes c on c.id = a.cliente_id
+              where a.loja_id = l and a.recebido and a.data between p_de and p_ate) x
+        union all
+        select jsonb_build_object('data',p.data,'marcado',f.data,'hora',coalesce(f.hora,''),'servico',coalesce(f.servico,'Serviço')||' (fiado)','barbeiro',f.barbeiro,
+          'nome',f.nome,'valor',p.valor,'preco',p.valor,'vip',false,'fiado',true)
+        from public.bb_fiado_pag p join public.bb_fiado f on f.id=p.fiado_id
+        where p.loja_id=l and not p.cancelado and p.data between p_de and p_ate) t), '[]'::jsonb),
+    'saidas', coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'data',s.data,'descricao',s.descricao,'valor',s.valor,'barbeiro',s.barbeiro) order by s.data, s.criado)
+      from public.saidas s where s.loja_id = l and s.data between p_de and p_ate), '[]'::jsonb));
+end $$;
+
+grant execute on function public.bb_fiado_anotar(uuid,uuid,numeric), public.bb_fiado_lista(uuid), public.bb_fiado_abater(uuid,uuid,numeric,date),
+  public.bb_pag_cancelar(uuid,uuid), public.bb_fiado_cancelar(uuid,uuid), public.bb_fiado_fone(uuid,uuid,text) to anon, authenticated;
