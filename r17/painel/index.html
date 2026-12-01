@@ -529,6 +529,11 @@ footer{border-top:1px solid var(--line)}
 .lj .pouco{color:var(--red);font-weight:800}
 .lj tr.canc td{opacity:.45;text-decoration:line-through}
 .lj .mais{color:var(--ok)}.lj .menos{color:var(--red)}
+.ljfcard{margin-top:12px}.ljfhead b{font-size:1.25rem;display:block}.ljfhead small{color:var(--muted,#AB9C8B)}
+.ljfnum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ljfnum div{background:rgba(255,255,255,.04);border-radius:10px;padding:8px;text-align:center}.ljfnum small{display:block;font-size:.8rem;opacity:.8}.ljfnum b{font-size:1.05rem}.ljfnum .mais{color:#5DBB85}.ljfnum .falta{color:#F0A93B;font-size:1.2rem}
+.ljfhist{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.9rem;margin:4px 0 6px}.ljfhist small{width:100%;opacity:.8}
+.ljabater{margin:10px 0;padding:12px;border:2px solid var(--lj,#4A90E2);border-radius:12px}.ljabater label{display:block;font-weight:700;margin-bottom:6px}
+.ljacoes .ljgrande{flex:1 1 100%;font-size:1.1rem;padding:14px;white-space:normal}
 .ljacoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.lj tr.ljlinha td{border-top:0;padding-top:0}.lj .ljed{border-width:3px}.lj [data-x="excluir"]{color:var(--red)}.lj [data-x="excluir"].btn-red{color:#fff}.ljacoes .btn{white-space:nowrap}
 .ljtiles{display:grid;gap:14px}
 .ljtile{display:grid;grid-template-columns:64px 1fr;grid-template-rows:auto auto;align-items:center;text-align:left;gap:2px 14px;padding:26px 20px;border-radius:20px;border:0;background:linear-gradient(135deg,#6EC4FF,#2F8CEB 55%,#1B5FB8);color:#fff;cursor:pointer;font-family:var(--body);box-shadow:0 14px 30px -14px rgba(47,140,235,.8)}
@@ -843,7 +848,7 @@ footer{border-top:1px solid var(--line)}
             <div data-ljp="fiado" hidden>
               <div class="box">
                 <h3 class="bh">📝 Quem está devendo</h3>
-                <p class="hint" style="margin:0 0 12px">Quando pagar, toque em <b>PAGOU</b>.</p>
+                <p class="hint" style="margin:0 0 12px">Pagou tudo: toque em <b>PAGOU TUDO</b>. Pagou só um pedaço: toque em <b>PAGOU UMA PARTE</b> e digite o valor. Cada pagamento entra no caixa da loja no dia.</p>
                 <button type="button" class="btn btn-b" id="lj_fNovo">＋ Anotar fiado</button>
               </div>
               <div id="ljFiados"></div>
@@ -1479,9 +1484,13 @@ $("form").addEventListener("submit",async e=>{
   if(erro){ $("err").textContent=erro.trim(); if(!agora){ horaSel=null; await ouvirDia(); } return; }
   if(pedidoAtual){ adm("adm_pedido_fim",{p_id:pedidoAtual,p_status:"confirmado"}).catch(()=>{}); pedidoAtual=null; }
   const v = valor===null ? Number(s.preco) : valor;
+  /* Versão 39: salvou na agenda -> já abre o WhatsApp do cliente com dia e hora (sem número, abre o Zap para escolher o contato) */
+  const zapAg = agora ? "" : (fone ? waCliente(fone,msgConfirma(nome,s.nome,barb,iso,hora)) : "https://wa.me/?text="+encodeURIComponent(msgConfirma(nome,s.nome,barb,iso,hora)));
+  let zapAbriu=false;
+  if(zapAg){ try{ const w=window.open(zapAg,"_blank"); if(w){ zapAbriu=true; try{ w.opener=null; }catch(_){} } }catch(_){ } }
   $("doneBox").hidden=false;
-  $("doneBox").innerHTML=`<div class="done"><h3>${agora?"Lançado no caixa":"Salvo na agenda"}</h3><p>${esc(nome)}: ${esc(s.nome)} com ${nomeBarb(barb)}, ${fmtData(iso)} às ${hora}. Valor: ${brl(v)}.</p>${
-    !agora && fone ? `<a class="btn btn-sm btn-zap" target="_blank" rel="noopener" href="${esc(waCliente(fone,msgConfirma(nome,s.nome,barb,iso,hora)))}">📲 Enviar confirmação no WhatsApp</a>`:""}</div>`;
+  $("doneBox").innerHTML=`<div class="done"><h3>${agora?"Lançado no caixa":"Salvo na agenda ✔"}</h3><p>${esc(nome)}: ${esc(s.nome)} com ${nomeBarb(barb)}, ${fmtData(iso)} às ${hora}. Valor: ${brl(v)}.</p>${
+    zapAg ? `<p class="hint" style="margin:6px 0 10px">${zapAbriu?"O WhatsApp foi aberto com o dia e a hora. É só tocar em <b>Enviar</b>.":"Toque no botão verde para mandar o dia e a hora para o cliente."}${fone?"":" (Sem número: escolha o contato no WhatsApp.)"}</p><a class="btn btn-zap" style="width:100%;font-size:1.15rem;padding:16px" target="_blank" rel="noopener" href="${esc(zapAg)}">📲 ${zapAbriu?"Abrir o WhatsApp de novo":"Enviar dia e hora no WhatsApp"}</a>`:""}</div>`;
   horaSel=null; $("nome").value=""; $("fone").value=""; $("cliente").value=""; $("vipNota").hidden=true;
   $("jaRecebido").checked=false; valorMexido=false; $("valor").value=Number(s.preco);
   carregarClientes(); renderSlots();
@@ -1684,7 +1693,7 @@ function ocupAgenda(){ const occ={}; agendaDia.forEach(a=>{(occ[a.barbeiro]||(oc
 const corBarb = id => "b"+Math.max(0,BARBEIROS.findIndex(b=>b.id===id));
 const ENDERECO = "Rua Desembargador Flávio Torres, 230, Jardim Kemel, Itaim Paulista, SP";
 const msgLembrete = (nome,serv,iso,hora) => `Olá ${nome}! ⏰ Lembrete da *Espaço Barber Shop R-17*\n\nSeu horário é ${iso===isoOf(new Date())?"*hoje*":fmtData(iso)} às *${hora}*\n💈 ${serv}\n\nPor favor, chegue no horário. Se atrasar, você corre o risco de perder a vez, porque temos outros clientes agendados logo depois. 🙏\n\nSe precisar, avise por aqui. Obrigado!`;
-const msgConfirma = (nome,serv,barb,iso,hora) => `Olá ${nome}! ✂️ Seu horário na *Espaço Barber Shop R-17* está confirmado:\n\n📅 ${fmtData(iso)}\n🕒 ${hora}\n💈 ${serv} com ${nomeBarb(barb)}\n📍 ${ENDERECO}\n\nSe não puder vir, por favor avise por aqui. Até lá!`;
+const msgConfirma = (nome,serv,barb,iso,hora) => `Olá ${nome}! ✂️ Seu horário na *Espaço Barber Shop R-17* está confirmado:\n\n📅 ${fmtData(iso)}\n🕒 ${hora}\n💈 ${serv} com ${nomeBarb(barb)}\n📍 ${ENDERECO}\n\nSe não puder vir, por favor avise por aqui. Até lá!\n\n— *Barber R-17* ✂️`;
 const vlr = a => a.valor!==null && a.valor!==undefined ? Number(a.valor) : Number(a.preco||0);
 function linhaAgenda(a,comData,classe){
   const pend = a.status==="pendente";
@@ -2119,6 +2128,9 @@ const ljNumPlain = s => { const t=String(s??"").trim(); return t.includes(",") ?
 const LJ_PIX = "Rocabelor17@gmail.com";
 const ljMsgPix = (nome,qtd,prod,data,valor,fiado) => `Olá${nome?" "+nome:""}! 🛍️ *Loja R-17* (Espaço Barber Shop R-17)\n\n${fiado?"Lembrete da sua compra no fiado:":"Sua compra:"}\n• ${qtd}× ${prod}\n• Dia: ${fmtCurta(data)}\n\n*Valor: ${brl(Number(valor))}*\n\n💠 Para pagar no *Pix*, toque no link abaixo e depois em *COPIAR PIX*. No app do banco, use *Pix Copia e Cola* (o valor já vem certo):\n${ljPixLink(valor,qtd+"× "+prod)}\n\nDepois é só mandar o comprovante por aqui. Obrigado! 🙏`;
 function ljPixLink(valor,d){ const u=new URL("pix.html",document.baseURI); u.searchParams.set("v",Number(valor).toFixed(2)); u.searchParams.set("d",d); return u.href; }
+const ljFalta = f => Math.max(0, Math.round((Number(f.valor)-Number(f.abatido||0))*100)/100);
+const ljMsgFalta = f => { const falta=ljFalta(f); if(!Number(f.abatido)) return ljMsgPix(f.nome,f.qtd,f.produto,f.data,falta,true);
+  return `Olá ${f.nome}! 🛍️ *Loja R-17* (Espaço Barber Shop R-17)\n\nLembrete do seu fiado:\n• ${f.qtd}× ${f.produto} (${fmtCurta(f.data)})\n• Valor: ${brl(Number(f.valor))}\n• Já pagou: ${brl(Number(f.abatido))}\n\n*Falta: ${brl(falta)}*\n\n💠 Para pagar no *Pix*, toque no link abaixo e depois em *COPIAR PIX*. Pode pagar tudo ou uma parte:\n${ljPixLink(falta,f.qtd+"× "+f.produto)}\n\nDepois é só mandar o comprovante por aqui. Obrigado! 🙏\n\n— *Barber R-17*`; };
 const ljZapLink = (fone,txt) => String(fone||"").replace(/\D/g,"").length>=10 ? waCliente(fone,txt) : "https://wa.me/?text="+encodeURIComponent(txt);
 const ljB = (x,t) => `<button type="button" class="btn btn-sm btn-line" data-x="${x}">${t}</button>`;
 const ljMesAtual = () => isoOf(new Date()).slice(0,7);
@@ -2140,7 +2152,7 @@ function ljRender(){
   const soma=l=>l.reduce((t,x)=>t+Number(x.valor),0);
   const vend=movs.filter(m=>m.tipo==="venda"), ent=movs.filter(m=>m.tipo==="entrada"), sai=movs.filter(m=>m.tipo==="saida");
   const tV=soma(vend), tE=soma(ent), tS=soma(sai), lucro=vend.reduce((t,m)=>t+Number(m.valor)-Number(m.custo_unit)*Number(m.qtd),0);
-  const abertos=fiados.filter(f=>!f.pago), tF=soma(abertos);
+  const abertos=fiados.filter(f=>!f.pago), tF=abertos.reduce((t,f)=>t+ljFalta(f),0);
   const {de}=ljPeriodo(); const nomeMes=new Date(de+"T12:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
   $("ljKpis").innerHTML=`<p class="hint" style="margin:0">Total de <b>${esc(nomeMes)}</b></p>
     <div class="kpi ent"><small>Vendido</small><b>${brl(tV)}</b></div>
@@ -2164,8 +2176,17 @@ function ljRender(){
   $("ljVendidos").innerHTML = vendas.length ? tabela(["Dia","Produto","Valor"],vendas.map(m=>`<tr data-id="${m.id}"><td>${fmtCurta(m.data)}</td><td>${m.qtd}× ${esc(m.produto)}${m.descricao?`<br><small>${esc(m.descricao)}</small>`:""}<div class="ljacoes"><a class="btn btn-sm btn-zap" target="_blank" rel="noopener" href="${esc(ljZapLink("",ljMsgPix("",m.qtd,m.produto,m.data,m.valor,false)))}">📲 Pix no Zap</a>${ljB("editar","✏️ Editar")}${ljB("excluir","🗑️ Excluir")}</div></td><td class="n">${brl(Number(m.valor))}</td></tr>`),`<tr><td colspan="2">Total vendido</td><td class="n">${brl(tV)}</td></tr>`) : `<p class="empty">Nenhuma venda neste mês.</p>`;
   // fiado
   const pagos=fiados.filter(f=>f.pago);
-  $("ljFiados").innerHTML = (abertos.length ? tabela(["Quem deve","Produto","Valor"],abertos.map(f=>`<tr data-id="${f.id}"><td><b>${esc(f.nome)}</b><br><small>${fmtCurta(f.data)}</small></td><td>${f.qtd}× ${esc(f.produto)}</td><td class="n">${brl(Number(f.valor))}</td></tr><tr data-id="${f.id}" class="ljlinha"><td colspan="3"><div class="ljacoes"><a class="btn btn-zap ljcobrar" target="_blank" rel="noopener" href="${esc(ljZapLink(f.fone,ljMsgPix(f.nome,f.qtd,f.produto,f.data,f.valor,true)))}">📲 Cobrar no Zap (Pix)</a><button type="button" class="btn btn-zap" data-f="pagar">✔ PAGOU</button>${ljB("editar","✏️ Editar")}${ljB("excluir","🗑️ Excluir")}</div></td></tr>`),`<tr><td colspan="2">Total devendo</td><td class="n">${brl(tF)}</td></tr>`) : `<p class="empty">Ninguém devendo. 👍</p>`)
-    + (pagos.length ? `<h3 class="bh" style="margin-top:18px">Fiados pagos neste mês</h3>`+tabela(["Quem","Produto","Valor"],pagos.map(f=>`<tr><td>${esc(f.nome)}<br><small>pagou ${fmtCurta(f.pago_em)}</small></td><td>${f.qtd}× ${esc(f.produto)}</td><td class="n">${brl(Number(f.valor))}</td></tr>`)) : "");
+  $("ljFiados").innerHTML = (abertos.length ? abertos.map(f=>{ const falta=ljFalta(f), pg=f.pagtos||[];
+      return `<div class="box ljfcard" data-id="${f.id}">
+        <div class="ljfhead"><b>${esc(f.nome)}</b><small>${f.qtd}× ${esc(f.produto)} · ${fmtCurta(f.data)}</small></div>
+        <div class="ljfnum"><div><small>Valor</small><b>${brl(Number(f.valor))}</b></div><div><small>Já pagou</small><b class="mais">${brl(Number(f.abatido||0))}</b></div><div><small>Falta</small><b class="falta">${brl(falta)}</b></div></div>
+        ${pg.length?`<div class="ljfhist"><small>Pagamentos:</small>${pg.map(x=>`<span>${fmtCurta(x.data)}: <b>${brl(Number(x.valor))}</b></span>`).join("")}</div>`:""}
+        <div class="ljabater" hidden><label>Quanto pagou agora? (falta ${brl(falta)})</label><div class="money"><span>R$</span><input type="text" inputmode="decimal" class="ljabVal" placeholder="0,00"></div>
+          <div class="btns" style="margin-top:8px"><button type="button" class="btn btn-b" data-f="abaterok">✔ Confirmar pagamento</button><button type="button" class="btn btn-line" data-f="abaterx">Cancelar</button></div><p class="err ljabErr"></p></div>
+        <div class="ljacoes"><button type="button" class="btn btn-b ljgrande" data-f="abater">💵 PAGOU UMA PARTE</button><button type="button" class="btn btn-zap ljgrande" data-f="pagar">✔ PAGOU TUDO (${brl(falta)})</button>
+          <a class="btn btn-zap ljcobrar" target="_blank" rel="noopener" href="${esc(ljZapLink(f.fone,ljMsgFalta(f)))}">📲 Cobrar no Zap (Pix)</a>${ljB("editar","✏️ Editar")}${ljB("excluir","🗑️ Excluir")}</div></div>`; }).join("")
+      + `<div class="box"><b>Total devendo: ${brl(tF)}</b></div>` : `<p class="empty">Ninguém devendo. 👍</p>`)
+    + (pagos.length ? `<h3 class="bh" style="margin-top:18px">Fiados quitados neste mês</h3>`+tabela(["Quem","Produto","Valor"],pagos.map(f=>`<tr><td>${esc(f.nome)}<br><small>quitou ${fmtCurta(f.pago_em)}</small></td><td>${f.qtd}× ${esc(f.produto)}${(f.pagtos||[]).length>1?`<br><small>pagou em ${(f.pagtos||[]).length} vezes</small>`:""}</td><td class="n">${brl(Number(f.valor))}</td></tr>`)) : "");
   // produtos
   $("ljProdutos").innerHTML = prods.length ? tabela(["Produto","Estoque","Custo / Venda"],prods.map(p=>`<tr data-id="${p.id}"><td><b>${esc(p.nome)}</b><div class="ljacoes"><button type="button" class="btn btn-sm btn-b" data-x="repor">＋ Chegou</button>${ljB("editar","✏️ Editar")}${ljB("excluir","🗑️ Excluir")}</div></td><td class="${p.qtd<=2?"pouco":""}">${p.qtd}${p.qtd<=2?" ⚠️":""}</td><td class="n">${brl(Number(p.custo))}<br><b>${brl(Number(p.preco))}</b></td></tr>`),
       `<tr><td>Valor em estoque (custo)</td><td></td><td class="n">${brl(prods.reduce((t,p)=>t+Math.max(0,p.qtd)*Number(p.custo),0))}</td></tr>`) : `<p class="empty">Nenhum produto cadastrado ainda.</p>`;
@@ -2243,11 +2264,25 @@ $("lj_mSalvar").addEventListener("click",async()=>{
   if(b.dataset.x==="excluir"){ if(!ljConfirma(b)) return; b.disabled=true; try{ await adm("lj_mov_cancelar",{p_id:m.id}); await ljCarregar(); }catch(err){ b.disabled=false; } }
 }));
 $("ljFiados").addEventListener("click",async e=>{
-  const b=e.target.closest("[data-f],[data-x]"); if(!b) return; const id=b.closest("tr").dataset.id; const f=ljD.fiados.find(x=>x.id===id); if(!f) return;
+  const b=e.target.closest("[data-f],[data-x]"); if(!b) return; const card=b.closest("[data-id]"); const id=card.dataset.id; const f=ljD.fiados.find(x=>x.id===id); if(!f) return;
+  const ab=card.querySelector(".ljabater");
+  if(b.dataset.f==="abater"){ ab.hidden=false; const i=ab.querySelector(".ljabVal"); i.value=""; ab.querySelector(".ljabErr").textContent=""; i.focus(); return; }
+  if(b.dataset.f==="abaterx"){ ab.hidden=true; return; }
+  if(b.dataset.f==="abaterok"){
+    const v=ljNumPlain(ab.querySelector(".ljabVal").value), falta=ljFalta(f), er=ab.querySelector(".ljabErr");
+    if(isNaN(v)||v<=0){ er.textContent="Digite quanto pagou."; return; }
+    if(v>falta+0.001){ er.textContent=`É mais do que falta (${brl(falta)}).`; return; }
+    b.disabled=true;
+    try{ await adm("lj_fiado_abater",{p_id:id,p_valor:v,p_data:isoOf(new Date())});
+      const resta=Math.max(0,Math.round((falta-v)*100)/100);
+      $("lj_fMsg").textContent = resta>0 ? `${f.nome} pagou ${brl(v)}. Entrou no caixa da loja. Falta ${brl(resta)}.` : `${f.nome} pagou ${brl(v)} e QUITOU o fiado. 👍`;
+      await ljCarregar(); window.scrollTo({top:$("lj_fMsg").getBoundingClientRect().top+scrollY-120,behavior:"smooth"}); }
+    catch(err){ b.disabled=false; if(err.codigo!=="sessao") er.textContent="Não foi possível salvar. Se continuar, avise o Sérgio (falta atualizar o banco)."; }
+    return; }
   if(b.dataset.x==="editar"){ ljEdAbrir({tit:`✏️ Editar fiado: ${f.qtd}× ${f.produto}`, nome:f.nome, fone:f.fone||"", valor:f.valor, data:f.data, salvar:v=>adm("lj_fiado_editar2",{p_id:f.id,p_nome:v.nome,p_data:v.data,p_valor:v.valor,p_fone:v.fone}) }); return; }
   if(b.dataset.x==="excluir" && !ljConfirma(b)) return;
   b.disabled=true;
-  try{ if(b.dataset.f==="pagar"){ await adm("lj_fiado_pagar",{p_id:id,p_data:isoOf(new Date())}); $("lj_fMsg").textContent=`${f.nome} pagou ${brl(Number(f.valor))}. Entrou no caixa da loja.`; }
+  try{ if(b.dataset.f==="pagar"){ await adm("lj_fiado_pagar",{p_id:id,p_data:isoOf(new Date())}); $("lj_fMsg").textContent=`${f.nome} pagou ${brl(ljFalta(f))} e quitou. Entrou no caixa da loja.`; }
        else { await adm("lj_fiado_cancelar",{p_id:id}); $("lj_fMsg").textContent="Fiado excluído. O produto voltou ao estoque."; }
        await ljCarregar(); }
   catch(err){ b.disabled=false; }
@@ -2489,7 +2524,7 @@ const ehApp = matchMedia("(display-mode: standalone)").matches || navigator.stan
 if(ehApp){ const ab=$("abertura"); ab.querySelector(".ab-logo").innerHTML=document.querySelector(".herologo").outerHTML.replace('class="herologo"','');
   ab.classList.add("on"); setTimeout(()=>{ ab.classList.add("sai"); setTimeout(()=>ab.remove(),550); },1800); }
 /* versão do site: muda a cada atualização. O app confere sozinho e atualiza. */
-const VERSAO="38";
+const VERSAO="39";
 $("versaoTag").textContent="Versão "+VERSAO;
 function atualizarAgora(){ const u=new URL(location.href); u.searchParams.set("v",Date.now()); u.searchParams.delete("parar"); location.replace(u.href); }
 $("novaVersao").addEventListener("click",atualizarAgora);

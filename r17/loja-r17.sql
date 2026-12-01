@@ -175,3 +175,87 @@ alter table public.lj_produtos add column if not exists excluido boolean not nul
 -- Versão 37: WhatsApp de quem deve no fiado (para cobrar com Pix)
 alter table public.lj_fiado add column if not exists fone text;
 -- Funções novas: lj_vender2(...,p_fone) e lj_fiado_editar2(...,p_fone). As antigas continuam iguais.
+
+-- Versão 39: fiado pago aos poucos (abater). Cada abatimento entra no caixa da loja no dia em que pagou.
+alter table public.lj_fiado add column if not exists abatido numeric(10,2) not null default 0;
+
+create or replace function public.lj_fiado_abater(p_token uuid, p_id uuid, p_valor numeric, p_data date)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); f record; saldo numeric; fim boolean; d date := coalesce(p_data,current_date);
+begin
+  select * into f from public.lj_fiado where id=p_id and loja_id=l and not pago and not cancelado for update;
+  if f.id is null then return; end if;
+  saldo := greatest(f.valor - f.abatido, 0);
+  if coalesce(p_valor,0)<=0 or p_valor > saldo + 0.005 then raise exception 'dados'; end if;
+  fim := p_valor >= saldo - 0.005;
+  insert into public.lj_movs(loja_id,data,tipo,produto_id,produto,qtd,custo_unit,valor,descricao,fiado_id)
+  values(l,d,'venda',f.produto_id,f.produto,case when fim then f.qtd else 0 end,case when fim then f.custo_unit else 0 end,p_valor,
+         case when fim then 'Fiado pago: ' else 'Fiado (abateu): ' end||f.nome,f.id);
+  update public.lj_fiado set abatido=abatido+p_valor, pago=fim, pago_em=case when fim then d else null end where id=f.id;
+end $$;
+
+-- PAGOU = paga o que falta
+create or replace function public.lj_fiado_pagar(p_token uuid, p_id uuid, p_data date)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); f record;
+begin
+  select * into f from public.lj_fiado where id=p_id and loja_id=l and not pago and not cancelado;
+  if f.id is null then return; end if;
+  if f.valor - f.abatido <= 0 then
+    update public.lj_fiado set pago=true, pago_em=coalesce(p_data,current_date) where id=f.id;
+  else
+    perform public.lj_fiado_abater(p_token,p_id,f.valor-f.abatido,p_data);
+  end if;
+end $$;
+
+-- desfazer um pagamento de fiado tira o valor do abatido e o fiado volta a ficar em aberto
+create or replace function public.lj_mov_cancelar(p_token uuid, p_id uuid)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); m record;
+begin
+  update public.lj_movs set cancelado=true where id=p_id and loja_id=l and not cancelado returning * into m;
+  if m.id is null then return; end if;
+  if m.tipo='venda' and m.fiado_id is not null then
+    update public.lj_fiado set abatido=greatest(abatido-m.valor,0), pago=false, pago_em=null where id=m.fiado_id and loja_id=l;
+  elsif m.tipo='venda' and m.produto_id is not null then
+    update public.lj_produtos set qtd=qtd+m.qtd where id=m.produto_id and loja_id=l;
+  end if;
+  if m.tipo='saida' and m.produto_id is not null and m.descricao like 'Compra de mercadoria:%' then
+    update public.lj_produtos set qtd=qtd-m.qtd where id=m.produto_id and loja_id=l;
+  end if;
+end $$;
+
+-- editar o valor de um pagamento de fiado acerta o abatido
+create or replace function public.lj_mov_editar(p_token uuid, p_id uuid, p_data date, p_descricao text, p_valor numeric)
+returns void language plpgsql security definer set search_path to '' as $$
+declare l text := public._sessao(p_token); m record;
+begin
+  if coalesce(p_valor,-1)<0 then raise exception 'dados'; end if;
+  select * into m from public.lj_movs where id=p_id and loja_id=l and not cancelado;
+  if m.id is null then return; end if;
+  update public.lj_movs set data=coalesce(p_data,data), valor=p_valor,
+    descricao=case when tipo='venda' then descricao else coalesce(nullif(left(trim(p_descricao),120),''),descricao) end
+   where id=p_id;
+  if m.tipo='venda' and m.fiado_id is not null then
+    update public.lj_fiado set abatido=greatest(abatido-m.valor+p_valor,0) where id=m.fiado_id and loja_id=l;
+    update public.lj_fiado set pago = abatido >= valor, pago_em = case when abatido >= valor then coalesce(pago_em,coalesce(p_data,m.data)) else null end
+     where id=m.fiado_id and loja_id=l and not cancelado;
+  end if;
+end $$;
+
+-- lj_dados: cada fiado vem com a lista de pagamentos (pagtos)
+create or replace function public.lj_dados(p_token uuid, p_de date, p_ate date)
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare l text := public._sessao(p_token);
+begin
+  return jsonb_build_object(
+    'produtos', coalesce((select jsonb_agg(to_jsonb(p) order by lower(p.nome)) from public.lj_produtos p where p.loja_id=l and not p.excluido),'[]'),
+    'movs', coalesce((select jsonb_agg(to_jsonb(m) order by m.data desc, m.criado_em desc) from public.lj_movs m where m.loja_id=l and not m.cancelado and m.data between p_de and p_ate),'[]'),
+    'fiados', coalesce((select jsonb_agg(to_jsonb(f) || jsonb_build_object('pagtos',
+        coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'data',m.data,'valor',m.valor) order by m.data, m.criado_em) from public.lj_movs m where m.fiado_id=f.id and m.loja_id=l and not m.cancelado),'[]'))
+        order by f.pago, f.data desc, f.criado_em desc)
+      from public.lj_fiado f where f.loja_id=l and not f.cancelado and (not f.pago or f.pago_em between p_de and p_ate)),'[]')
+  );
+end $$;
+
+grant execute on function public.lj_fiado_abater(uuid,uuid,numeric,date) to anon, authenticated;
