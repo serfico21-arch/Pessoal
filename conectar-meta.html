@@ -130,7 +130,10 @@ var G="https://graph.facebook.com/v27.0",paginas=[],VOLTA="https://serfico21-arc
 function $(i){return document.getElementById(i)}
 function msg(t,ok){$("msg").innerHTML='<div class="'+(ok?"dica":"aviso")+'">'+t+'</div>'}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function get(u){return fetch(u).then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error.message);return j})}
+/* No navegador do Sérgio, os dados que vão no endereço (depois do "?") somem antes de chegar na Meta.
+   Por isso mandamos tudo no corpo (POST) com method=get, que a Graph API aceita como uma consulta normal. */
+function get(u){var i=u.indexOf("?"),b=i<0?u:u.slice(0,i),p=new URLSearchParams(i<0?"":u.slice(i+1));p.set("method","get");
+ return fetch(b,{method:"POST",body:p}).then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error.message);return j})}
 /* Se colar por cima de um código antigo, os dois ficam grudados e a Meta recusa.
    Por isso: ao colar, o campo é trocado inteiro; e na hora de conectar usamos só o ÚLTIMO código que começa com EAA. */
 function pegaToken(v){v=String(v||"").replace(/\s/g,"");var p=v.split(/(?=EAA)/).filter(function(x){return /^EAA[A-Za-z0-9]{50,}$/.test(x)});return p.length?p[p.length-1]:v}
@@ -165,14 +168,15 @@ function conectar(){var a=$("app").value.replace(/\D/g,""),s=$("sec").value.repl
  .catch(function(e){var m=e.message;
   if(m==="FALTA_ESTENDER"){msg('Falta um passinho: <ol><li>Toque em <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noopener"><b>Abrir o Depurador</b></a>.</li><li>Cole o <b>código grande</b> e toque em <b>Depurar</b>.</li><li>Lá embaixo, toque em <b>Estender token de acesso</b> (Extend Access Token) e digite sua senha.</li><li>Copie o código novo que aparece, cole no campo <b>Código grande</b> aqui e toque em <b>Conectar</b> de novo.</li></ol>');return}
   if(/^SEM_CHAVE:/.test(m)){msg("Preencha também a <b>Chave secreta do app</b> (passo 3) e toque em <b>Entrar com Facebook</b> de novo. Com a chave, a página consegue conferir o código do jeito certo.");return}
+  if(/^CHAVE:/.test(m)&&!/signature|client|app|secret|OAuthException/i.test(m)){msg("A Meta não recebeu o código ("+esc(m.slice(6))+"). Mande esta frase para o Claude.");return}
   if(/^CHAVE:/.test(m)){msg("O <b>ID do app</b> ou a <b>Chave secreta</b> não conferem ("+esc(m.slice(6))+").<br>Copie os dois de novo em <b>Configurações do app › Básico</b> (passo 3).");return}
   if(/^INVALIDO:/.test(m)){msg("A Meta diz que o código não vale: "+esc(m.slice(9))+"<br>Toque em <b>Entrar com Facebook</b> de novo.");return}
   msg("Não deu certo: "+esc(m)+"<br>Toque em <b>Entrar com Facebook</b> de novo. Se repetir, mande só esta frase para o Claude.")})}
 $("ir").onclick=conectar;
 /* Diagnóstico: abre a resposta da própria Meta numa aba nova. */
 $("testar").onclick=function(){var t=pegaToken($("tok").value);if(!t){msg("Cole o código grande primeiro.");return}
- window.open(G+"/me?fields=id,name&access_token="+encodeURIComponent(t),"_blank","noopener");
- msg("Abriu uma aba nova. Se lá aparecer o <b>seu nome</b>, o código está bom. Se aparecer <b>error</b>, tire um print <b>só da frase do erro</b> (sem o código) e mande para o Claude.",true)};
+ msg("⏳ Testando…",true);
+ get(G+"/me?fields=id,name&access_token="+encodeURIComponent(t)).then(function(j){msg("✅ O código está bom (conta: "+esc(j.name||j.id)+"). Toque em Conectar.",true)},function(e){msg("A Meta respondeu: "+esc(e.message)+"<br>Mande esta frase para o Claude.")})};
 /* Jeito fácil: Entrar com Facebook (volta para esta página com o código no endereço). */
 $("volta").value=VOLTA;
 $("cpvolta").onclick=function(){var a=$("volta");a.select();try{document.execCommand("copy")}catch(e){}try{navigator.clipboard.writeText(VOLTA)}catch(e){}this.textContent="✅ Copiado!"};
