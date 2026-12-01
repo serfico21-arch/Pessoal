@@ -40,12 +40,15 @@ ol{text-align:left;margin:20px 0 0;padding-left:22px;color:var(--ink)}ol li{marg
       <li>Depois, mande o comprovante pelo WhatsApp. Obrigado!</li>
     </ol>
     <div class="cod" id="cod"></div>
-    <p class="desc" style="margin:18px 0 0">Prefere usar a chave? Chave Pix (e-mail):<br><span class="chave" id="chave"></span></p>
+    <p class="desc" style="margin:18px 0 0">Prefere usar a chave? Chave Pix (<span id="tipoChave">e-mail</span>):<br><span class="chave" id="chave"></span></p>
     <button type="button" class="sec" id="copiarChave">Copiar só a chave</button>
   </div>
 </main>
 <script>
-const CHAVE = "rocabelor17@gmail.com", NOME = "BARBER SHOP R17", CIDADE = "SAO PAULO";
+const q0 = new URLSearchParams(location.search);
+/* k=b: fiado da barbearia usa a chave CPF; sem k: loja (e-mail) */
+const BARB = q0.get("k")==="b";
+const CHAVE = BARB ? "39323987859" : "rocabelor17@gmail.com", NOME = "BARBER SHOP R17", CIDADE = "SAO PAULO";
 const q = new URLSearchParams(location.search);
 const valor = Math.max(0, Number(String(q.get("v")||"0").replace(",", "."))) || 0;
 const desc = (q.get("d")||"").slice(0,120);
@@ -60,7 +63,7 @@ const codigo = pix();
 document.getElementById("valor").textContent = valor>0 ? valor.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "Combinar";
 document.getElementById("desc").textContent = desc;
 document.getElementById("cod").textContent = codigo;
-document.getElementById("chave").textContent = CHAVE;
+document.getElementById("chave").textContent = CHAVE; document.getElementById("tipoChave").textContent = BARB ? "CPF" : "e-mail";
 async function copiar(txt, btn, msg){
   let ok=false;
   try{ await navigator.clipboard.writeText(txt); ok=true; }catch(e){}
