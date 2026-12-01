@@ -529,6 +529,7 @@ footer{border-top:1px solid var(--line)}
 .lj .pouco{color:var(--red);font-weight:800}
 .lj tr.canc td{opacity:.45;text-decoration:line-through}
 .lj .mais{color:var(--ok)}.lj .menos{color:var(--red)}
+.bbbtn{width:100%;margin-top:8px;font-weight:800}.bexec.bbfi{background:#E08A00}
 .ljfcard{margin-top:12px}.ljfhead b{font-size:1.25rem;display:block}.ljfhead small{color:var(--muted,#AB9C8B)}
 .ljfnum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ljfnum div{background:rgba(255,255,255,.04);border-radius:10px;padding:8px;text-align:center}.ljfnum small{display:block;font-size:.8rem;opacity:.8}.ljfnum b{font-size:1.05rem}.ljfnum .mais{color:#5DBB85}.ljfnum .falta{color:#F0A93B;font-size:1.2rem}
 .ljfhist{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.9rem;margin:4px 0 6px}.ljfhist small{width:100%;opacity:.8}
@@ -796,6 +797,7 @@ footer{border-top:1px solid var(--line)}
             <div class="homemini">
               <button type="button" class="btn btn-line" data-ir="caixa">💰 Caixa</button>
               <button type="button" class="btn btn-line" data-ir="config">⚙️ Ajustes</button>
+              <button type="button" class="btn btn-line" data-ir="fiadob" style="grid-column:1/-1">📝 Fiado da barbearia <span id="bbHomeTxt"></span></button>
               <button type="button" class="btn btn-line" data-ir="site" style="grid-column:1/-1">📣 Postar no site (avisos, fotos, vídeos)</button>
               <button type="button" class="btn btn-y" id="homeConvite" style="grid-column:1/-1">📤 Mandar o site para o cliente</button>
             </div>
@@ -1006,6 +1008,15 @@ footer{border-top:1px solid var(--line)}
             </div>
             <div class="field" style="max-width:360px"><label for="cBusca">Procurar cliente</label><input id="cBusca" type="search" placeholder="Digite o nome"></div>
             <div class="clis" id="cLista"><p class="empty">Carregando…</p></div>
+          </div>
+
+          <div class="tab lj" data-painel="fiadob" hidden>
+            <div class="box">
+              <h3 class="bh">📝 Fiado da barbearia</h3>
+              <p class="hint" style="margin:0">Para anotar: em <b>Agendados</b>, no cliente, toque em <b>📝 FIADO</b>. Aqui você vê quem deve. Pagou tudo: <b>PAGOU TUDO</b>. Pagou um pedaço: <b>PAGOU UMA PARTE</b>. Cada pagamento entra no <b>Caixa</b> no dia em que pagou.</p>
+            </div>
+            <p class="ok" id="bbMsg" aria-live="polite"></p>
+            <div id="bbLista"><p class="empty">Carregando…</p></div>
           </div>
 
           <div class="tab" data-painel="caixa" hidden>
@@ -1630,7 +1641,7 @@ async function ouvirAdm(){
   const iso=$("admData").value;
   if(!agendaDia.length) $("rows").innerHTML=`<p class="empty">Carregando a agenda…</p>`;
   try{
-    const [lista, pend, dia, peds] = await Promise.all([adm("adm_agenda2",{p_data:iso}), adm("adm_pendentes").catch(()=>[]), buscarDia(iso), adm("adm_pedidos").catch(()=>null)]);
+    const [lista, pend, dia, peds] = await Promise.all([adm("adm_agenda2",{p_data:iso}), adm("adm_pendentes").catch(()=>[]), buscarDia(iso), adm("adm_pedidos").catch(()=>null), bbCarregar(true)]);
     if(peds){ const meus=peds.filter(EH_DELE); renderPedidos(meus); avisarNovos(meus); }
     carregarResumo();
     if(iso!==$("admData").value) return;
@@ -1703,9 +1714,12 @@ function linhaAgenda(a,comData,classe){
   if(!String(a.fone||"").replace(/\D/g,"") && a.cliente_id){ const c=(clientesCache||[]).find(x=>x.id===a.cliente_id); if(c) a.fone=c.fone; }
   const temFone = String(a.fone||"").replace(/\D/g,"").length>=10;
   const cli = clienteDe(a);
-  const receber = comData ? "" : a.recebido
+  const bf = bbDe(a.id);
+  const receber = comData ? "" : (!a.recebido && bf)
+    ? `<div class="receber pago"><button type="button" class="bexec bbfi" data-ir="fiadob">📝 FIADO<small>${bf.pago?"já pagou tudo 👍":"falta "+brl(bbFalta(bf))+" · toque para ver"}</small></button></div>`
+    : a.recebido
     ? `<div class="receber pago"><span class="bexec ok">✅ EXECUTADO<small>${brl(vlr(a))} já está no caixa</small></span><button class="btn btn-sm btn-line" data-act="desfazer">Desfazer</button></div>`
-    : `<div class="receber"><div class="money"><span>R$</span><input type="number" min="0" step="1" inputmode="decimal" value="${vlr(a)}" aria-label="Valor cobrado de ${esc(a.nome)}" data-valor></div><button class="btn bexec" data-act="receber">🔴 A EXECUTAR<small>toque quando terminar o serviço</small></button></div>`;
+    : `<div class="receber"><div class="money"><span>R$</span><input type="number" min="0" step="1" inputmode="decimal" value="${vlr(a)}" aria-label="Valor cobrado de ${esc(a.nome)}" data-valor></div><button class="btn bexec" data-act="receber">🔴 A EXECUTAR<small>toque quando terminar o serviço</small></button><button type="button" class="btn btn-line bbbtn" data-act="fiado">📝 FIADO (vai pagar depois)</button></div>`;
   return `<div class="row${pend?" pend":""}${classe?" "+classe:""}" data-id="${a.id}">
     <div class="h">${comData?`<small>${fmtCurta(a.data)}</small>`:""}${esc(a.hora)}</div>
     <div class="who"><b>${esc(a.nome)}${a.vip?` <span class="vip">⭐ VIP</span>`:""}${pend?` <span class="badge b-pend">Aguardando confirmação</span>`:""}</b><span class="svc">${comData?`<span class="bchip ${corBarb(a.barbeiro)}">${esc(nomeBarb(a.barbeiro))}</span>`:""}${esc(a.servico)} · tabela ${brl(Number(a.preco||0))}</span>${temFone?`<span><a href="${waCliente(a.fone,"Olá "+a.nome+"!")}" target="_blank" rel="noopener">${esc(a.fone)}</a></span>`:""}${cli&&cli.obs?`<span class="notacli">📝 ${esc(cli.obs)}</span>`:""}</div>
@@ -1868,6 +1882,15 @@ async function acaoAgenda(e){
       await adm("adm_cliente_salvar",{p_id:c?c.id:null,p_nome:c?c.nome:a.nome,p_fone:c?c.fone:(a.fone||""),p_vip:c?c.vip:false,p_obs:obs});
       await carregarClientes(); renderAdm(); alertaAdm(`Anotação de ${a.nome} salva.`); return;
     }
+    if(act==="fiado"){
+      const inp=row.querySelector("[data-valor]"), v=inp?Number(String(inp.value).replace(",",".")):vlr(a);
+      if(!inp || inp.value==="" || isNaN(v) || v<=0){ alertaAdm("Digite o valor do serviço."); return; }
+      if(!btn.dataset.ok){ btn.dataset.ok="1"; btn.textContent=`Anotar ${brl(v)} no fiado de ${a.nome}? Toque de novo`; btn.classList.add("btn-y"); return; }
+      btn.disabled=true;
+      try{ await adm("bb_fiado_anotar",{p_agenda:a.id,p_valor:v}); }
+      catch(e){ btn.disabled=false; if(e.codigo!=="sessao") alertaAdm("Não foi possível anotar o fiado. (Se continuar, falta atualizar o banco.)"); return; }
+      await ouvirAdm(); alertaAdm(`📝 ${brl(v)} de ${a.nome} anotado no fiado. Quando pagar, vá em Fiado da barbearia.`); return;
+    }
     if(act==="receber"||act==="desfazer"){
       const inp=row.querySelector("[data-valor]"), v = inp ? Number(String(inp.value).replace(",",".")) : vlr(a);
       if(act==="receber" && (inp.value==="" || isNaN(v) || v<0)){ alertaAdm("Digite o valor cobrado."); return; }
@@ -1965,8 +1988,8 @@ $("pedRows").addEventListener("click",async e=>{
 });
 
 /* ---------- abas do painel ---------- */
-const PAI={loja:"inicio",site:"inicio",agenda:"inicio",caixa:"inicio",config:"inicio",novo:"inicio",clientes:"config",precos:"config",ajustes:"config"};
-const TIT={loja:"🛍️ Loja R-17",site:"📣 Postar no site",agenda:"📋 Agendados",caixa:"💰 Caixa",config:"⚙️ Ajustes",novo:"＋ Agendar",clientes:"👤 Clientes",precos:"✂️ Preços",ajustes:"🕒 Horário e WhatsApp"};
+const PAI={fiadob:"inicio",loja:"inicio",site:"inicio",agenda:"inicio",caixa:"inicio",config:"inicio",novo:"inicio",clientes:"config",precos:"config",ajustes:"config"};
+const TIT={fiadob:"📝 Fiado da barbearia",loja:"🛍️ Loja R-17",site:"📣 Postar no site",agenda:"📋 Agendados",caixa:"💰 Caixa",config:"⚙️ Ajustes",novo:"＋ Agendar",clientes:"👤 Clientes",precos:"✂️ Preços",ajustes:"🕒 Horário e WhatsApp"};
 let abaAtual="inicio";
 function abrirAba(t){
   pedidoAtual=null; abaAtual=t;
@@ -1978,6 +2001,7 @@ function abrirAba(t){
   if(t==="clientes") carregarClientes();
   if(t==="caixa") carregarCaixa();
   if(t==="loja"){ ljMostrar("inicio"); ljCarregar(); }
+  if(t==="fiadob"){ $("bbMsg").textContent=""; bbCarregar(); }
   window.scrollTo(0,0);
 }
 $("voltar").addEventListener("click",()=>{ if(abaAtual==="loja" && ljAba!=="inicio"){ ljMostrar("inicio"); return; } abrirAba(PAI[abaAtual]||"inicio"); });
@@ -2003,6 +2027,57 @@ $("btnFechar").addEventListener("click",()=>{
 });
 $("admBody").addEventListener("click",e=>{ const b=e.target.closest("[data-ir]"); if(!b) return; if(b.id==="homePed") pararAlarme(); abrirAba(b.dataset.ir); });
 $("tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tab]"); if(b) abrirAba(b.dataset.tab); });
+
+/* ---------- Versão 43: fiado da barbearia ---------- */
+let bbF=null;
+const bbFalta = f => Math.max(0, Math.round((Number(f.valor)-Number(f.abatido||0))*100)/100);
+const bbDe = id => (bbF||[]).find(f=>f.agenda_id===id);
+async function bbCarregar(quieto){
+  if(!isAdmin()) return;
+  try{ bbF = await adm("bb_fiado_lista"); }
+  catch(e){ if(!quieto && e.codigo!=="sessao") $("bbLista").innerHTML=`<p class="empty">Não foi possível abrir o fiado agora. (Se continuar, falta atualizar o banco.)</p>`; return; }
+  bbRender();
+}
+const bbMsgCobra = f => { const falta=bbFalta(f), pg=Number(f.abatido||0);
+  return `Olá ${f.nome}! ✂️ *Espaço Barber Shop R-17*\n\nLembrete do seu fiado:\n• ${f.servico||"Serviço"} (${fmtCurta(f.data)})\n• Valor: ${brl(Number(f.valor))}${pg?`\n• Já pagou: ${brl(pg)}`:""}\n\n*Falta: ${brl(falta)}*\n\n💠 Para pagar no *Pix*, toque no link abaixo e depois em *COPIAR PIX*. Pode pagar tudo ou uma parte:\n${ljPixLink(falta,(f.servico||"Servico")+" R-17")}\n\nDepois é só mandar o comprovante por aqui. Obrigado! 🙏\n\n— *Barber R-17*`; };
+function bbRender(){
+  const lista=bbF||[], abertos=lista.filter(f=>!f.pago), pagos=lista.filter(f=>f.pago), tot=abertos.reduce((t,f)=>t+bbFalta(f),0);
+  if($("bbHomeTxt")) $("bbHomeTxt").textContent = abertos.length ? `· ${abertos.length} devendo ${brl(tot)}` : "";
+  if(!$("bbLista")) return;
+  $("bbLista").innerHTML = (abertos.length ? abertos.map(f=>{ const falta=bbFalta(f), pg=f.pagtos||[];
+      return `<div class="box ljfcard" data-id="${f.id}">
+        <div class="ljfhead"><b>${esc(f.nome)}</b><small>${esc(f.servico||"")} · ${fmtCurta(f.data)}${f.hora?" "+esc(f.hora):""} · ${esc(nomeBarb(f.barbeiro))}</small></div>
+        <div class="ljfnum"><div><small>Valor</small><b>${brl(Number(f.valor))}</b></div><div><small>Já pagou</small><b class="mais">${brl(Number(f.abatido||0))}</b></div><div><small>Falta</small><b class="falta">${brl(falta)}</b></div></div>
+        ${pg.length?`<div class="ljfhist"><small>Pagamentos:</small>${pg.map(x=>`<span>${fmtCurta(x.data)}: <b>${brl(Number(x.valor))}</b> <button type="button" class="btn btn-sm btn-line" data-b="desfaz" data-p="${x.id}">desfazer</button></span>`).join("")}</div>`:""}
+        <div class="ljabater" hidden><label>Quanto pagou agora? (falta ${brl(falta)})</label><div class="money"><span>R$</span><input type="text" inputmode="decimal" class="bbVal" placeholder="0,00"></div>
+          <div class="btns" style="margin-top:8px"><button type="button" class="btn btn-b" data-b="ok">✔ Confirmar pagamento</button><button type="button" class="btn btn-line" data-b="x">Cancelar</button></div><p class="err bbErr"></p></div>
+        <div class="ljacoes"><button type="button" class="btn btn-b ljgrande" data-b="parte">💵 PAGOU UMA PARTE</button><button type="button" class="btn btn-zap ljgrande" data-b="tudo">✔ PAGOU TUDO (${brl(falta)})</button>
+          <a class="btn btn-zap ljcobrar" target="_blank" rel="noopener" href="${esc(ljZapLink(f.fone,bbMsgCobra(f)))}">📲 Cobrar no Zap (Pix)</a>${pg.length?"":`<button type="button" class="btn btn-sm btn-line" data-b="excluir">🗑️ Excluir</button>`}</div></div>`; }).join("")
+      + `<div class="box"><b>Total devendo: ${brl(tot)}</b></div>` : `<p class="empty">Ninguém devendo. 👍</p>`)
+    + (pagos.length ? `<h3 class="bh" style="margin-top:18px">Fiados quitados (últimos 60 dias)</h3>`+tabela(["Quem","Serviço","Valor"],pagos.map(f=>`<tr><td>${esc(f.nome)}<br><small>quitou ${fmtCurta(f.pago_em)}</small></td><td>${esc(f.servico||"")}${(f.pagtos||[]).length>1?`<br><small>pagou em ${(f.pagtos||[]).length} vezes</small>`:""}</td><td class="n">${brl(Number(f.valor))}</td></tr>`)) : "");
+}
+$("bbLista").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-b]"); if(!b) return; const card=b.closest("[data-id]"); const f=(bbF||[]).find(x=>x.id===card.dataset.id); if(!f) return;
+  const ab=card.querySelector(".ljabater"), er=card.querySelector(".bbErr");
+  if(b.dataset.b==="parte"){ ab.hidden=false; const i=ab.querySelector(".bbVal"); i.value=""; er.textContent=""; i.focus(); return; }
+  if(b.dataset.b==="x"){ ab.hidden=true; return; }
+  if(b.dataset.b==="excluir"){ if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Tem certeza? Toque de novo"; b.classList.add("btn-red"); return; } }
+  if(b.dataset.b==="desfaz"){ if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Desfazer mesmo? Toque de novo"; b.classList.add("btn-red"); return; } }
+  let v=0; const falta=bbFalta(f);
+  if(b.dataset.b==="ok"){ v=ljNumPlain(ab.querySelector(".bbVal").value);
+    if(isNaN(v)||v<=0){ er.textContent="Digite quanto pagou."; return; }
+    if(v>falta+0.001){ er.textContent=`É mais do que falta (${brl(falta)}).`; return; } }
+  if(b.dataset.b==="tudo") v=falta;
+  b.disabled=true;
+  try{
+    if(b.dataset.b==="ok"||b.dataset.b==="tudo"){ await adm("bb_fiado_abater",{p_id:f.id,p_valor:v,p_data:isoOf(new Date())});
+      const resta=Math.max(0,Math.round((falta-v)*100)/100);
+      $("bbMsg").textContent = resta>0 ? `${f.nome} pagou ${brl(v)}. Entrou no Caixa de hoje. Falta ${brl(resta)}.` : `${f.nome} pagou ${brl(v)} e QUITOU o fiado. Entrou no Caixa de hoje. 👍`; }
+    else if(b.dataset.b==="excluir"){ await adm("bb_fiado_cancelar",{p_id:f.id}); $("bbMsg").textContent="Fiado retirado. O atendimento voltou para A EXECUTAR em Agendados."; }
+    else if(b.dataset.b==="desfaz"){ await adm("bb_pag_cancelar",{p_id:b.dataset.p}); $("bbMsg").textContent="Pagamento desfeito. Saiu do Caixa."; }
+    await bbCarregar(); window.scrollTo({top:0,behavior:"smooth"});
+  }catch(err){ b.disabled=false; if(err.codigo!=="sessao") er.textContent="Não foi possível salvar. Tente de novo."; }
+});
 
 /* ---------- clientes (VIP) ---------- */
 let clientesCache=null, cliEdit=null;
@@ -2552,7 +2627,7 @@ const ehApp = matchMedia("(display-mode: standalone)").matches || navigator.stan
 if(ehApp){ const ab=$("abertura"); ab.querySelector(".ab-logo").innerHTML=document.querySelector(".herologo").outerHTML.replace('class="herologo"','');
   ab.classList.add("on"); setTimeout(()=>{ ab.classList.add("sai"); setTimeout(()=>ab.remove(),550); },1800); }
 /* versão do site: muda a cada atualização. O app confere sozinho e atualiza. */
-const VERSAO="42";
+const VERSAO="43";
 $("versaoTag").textContent="Versão "+VERSAO;
 function atualizarAgora(){ const u=new URL(location.href); u.searchParams.set("v",Date.now()); u.searchParams.delete("parar"); location.replace(u.href); }
 $("novaVersao").addEventListener("click",atualizarAgora);
