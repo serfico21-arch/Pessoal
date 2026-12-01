@@ -1694,6 +1694,7 @@ function ocupAgenda(){ const occ={}; agendaDia.forEach(a=>{(occ[a.barbeiro]||(oc
 const corBarb = id => "b"+Math.max(0,BARBEIROS.findIndex(b=>b.id===id));
 const ENDERECO = "Rua Desembargador Flávio Torres, 230, Jardim Kemel, Itaim Paulista, SP";
 const msgLembrete = (nome,serv,iso,hora) => `Olá ${nome}, tudo bem? 😊\n\n⏰ Passando para lembrar do seu horário ${iso===isoOf(new Date())?"*hoje*":"no dia *"+fmtData(iso)+"*"} às *${hora}*\n💈 ${serv}\n\nChegue uns minutinhos antes, combinado? Se atrasar, pode perder a vez, porque temos outros clientes marcados logo depois.\n\nSe não puder vir, é só avisar por aqui. Te esperamos!\n\n— *Barber R-17* ✂️`;
+const msgMudou = (nome,serv,iso,hora) => `Olá ${nome}! 🔄 Seu horário na *Espaço Barber Shop R-17* foi *mudado*.\n\n📅 Novo dia: *${fmtData(iso)}*\n🕒 Novo horário: *${hora}*\n💈 ${serv}\n📍 ${ENDERECO}\n\nSe não puder vir, por favor avise por aqui. Até lá!\n\n— *Barber R-17* ✂️`;
 const msgConfirma = (nome,serv,barb,iso,hora) => `Olá ${nome}! ✂️ Seu horário na *Espaço Barber Shop R-17* está confirmado:\n\n📅 ${fmtData(iso)}\n🕒 ${hora}\n💈 ${serv} com ${nomeBarb(barb)}\n📍 ${ENDERECO}\n\nSe não puder vir, por favor avise por aqui. Até lá!\n\n— *Barber R-17* ✂️`;
 const vlr = a => a.valor!==null && a.valor!==undefined ? Number(a.valor) : Number(a.preco||0);
 function linhaAgenda(a,comData,classe){
@@ -1882,7 +1883,7 @@ async function acaoAgenda(e){
       ed.innerHTML=`<div class="field"><label for="ed-d-${a.id}">Dia</label><input type="date" id="ed-d-${a.id}" value="${a.data}" min="${isoHoje}"></div>
         <div class="field"><label for="ed-b-${a.id}">Barbeiro</label><select id="ed-b-${a.id}">${BARBEIROS.map(b=>`<option value="${b.id}" ${b.id===a.barbeiro?"selected":""}>${b.nome}</option>`).join("")}</select></div>
         <div class="field"><label for="ed-h-${a.id}">Horário</label><select id="ed-h-${a.id}">${opcoesHora(a.data,a.min,a.barbeiro,a.hora,ign,ocupAgenda())}</select></div>
-        <button class="btn btn-sm btn-y" data-act="salvar">Salvar</button>`;
+        <button class="btn btn-y" data-act="salvar">✔ Salvar e avisar no Zap</button>`;
       row.appendChild(ed);
       const refresh=async()=>{
         const iso=$("ed-d-"+a.id).value, b=$("ed-b-"+a.id).value; let html;
@@ -1898,6 +1899,12 @@ async function acaoAgenda(e){
       if(!iso||!h) return;
       btn.disabled=true;
       await adm("adm_mover",{p_id:a.id,p_data:iso,p_hora:h,p_barbeiro:b});
+      /* Versão 42: mudou o dia/horário -> já abre o WhatsApp do cliente com o novo dia e hora */
+      const txtM=msgMudou(a.nome,a.servico,iso,h);
+      const zapM = String(a.fone||"").replace(/\D/g,"").length>=10 ? waCliente(a.fone,txtM) : "https://wa.me/?text="+encodeURIComponent(txtM);
+      let w=null; try{ w=window.open(zapM,"_blank"); if(w) try{ w.opener=null; }catch(_){} }catch(_){}
+      if(!w) location.href=zapM;
+      alertaAdm(`Horário de ${a.nome} mudado para ${fmtCurta(iso)} às ${h}. Avise no WhatsApp que abriu.`);
       await ouvirAdm(); ouvirDia();
     }
   }catch(err){
@@ -2545,7 +2552,7 @@ const ehApp = matchMedia("(display-mode: standalone)").matches || navigator.stan
 if(ehApp){ const ab=$("abertura"); ab.querySelector(".ab-logo").innerHTML=document.querySelector(".herologo").outerHTML.replace('class="herologo"','');
   ab.classList.add("on"); setTimeout(()=>{ ab.classList.add("sai"); setTimeout(()=>ab.remove(),550); },1800); }
 /* versão do site: muda a cada atualização. O app confere sozinho e atualiza. */
-const VERSAO="41";
+const VERSAO="42";
 $("versaoTag").textContent="Versão "+VERSAO;
 function atualizarAgora(){ const u=new URL(location.href); u.searchParams.set("v",Date.now()); u.searchParams.delete("parar"); location.replace(u.href); }
 $("novaVersao").addEventListener("click",atualizarAgora);
