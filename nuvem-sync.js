@@ -192,15 +192,15 @@
     if (window.self !== window.top) return; // dentro de iframe não mostra
     var st = document.createElement('style');
     st.textContent =
-      '#fc-nuvem{position:fixed;left:10px;bottom:10px;z-index:99998;background:#047857;color:#fff;border:0;border-radius:999px;' +
+      '#fc-nuvem{position:fixed;right:10px;bottom:10px;z-index:2147483000;background:#047857;color:#fff;border:0;border-radius:999px;' +
       'padding:8px 14px;font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;opacity:.92}' +
-      '#fc-nuvem-box{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '#fc-nuvem-box{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}' +
       '#fc-nuvem-box form{background:#fff;color:#17332b;border-radius:16px;padding:20px;width:100%;max-width:380px;font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
       '#fc-nuvem-box h3{margin:0 0 6px;font-size:21px}#fc-nuvem-box p{margin:0 0 12px;font-size:15px}' +
       '#fc-nuvem-box input{display:block;width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:0 0 10px;border:1px solid #9ca3af;border-radius:10px}' +
-      '#fc-nuvem-box button{display:block;position:static;float:none;box-sizing:border-box;font-size:18px;font-weight:700;padding:12px 16px;border-radius:10px;border:0;cursor:pointer}' +
-      '#fc-nuvem-box .ok{background:#047857;color:#fff;width:100%}#fc-nuvem-box .x{background:#e5e7eb;color:#111;width:100%;margin-top:8px}' +
-      '#fc-nuvem-box .erro{color:#b91c1c;font-weight:700;min-height:1.2em}@media print{#fc-nuvem{display:none!important}}';
+      '#fc-nuvem-box button{display:block!important;position:static!important;float:none!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;width:100%!important;font-size:18px!important;font-weight:700!important;padding:12px 16px!important;border-radius:10px!important;border:0!important;cursor:pointer;margin:8px 0 0!important}' +
+      '#fc-nuvem-box .fcn-ok{background:#047857!important;color:#fff!important}#fc-nuvem-box .fcn-b{background:#e5e7eb!important;color:#111!important}' +
+      '#fc-nuvem-box .fcn-erro{color:#b91c1c;font-weight:700;min-height:1.2em}@media print{#fc-nuvem{display:none!important}}';
     document.head.appendChild(st);
     bolha = document.createElement('button');
     bolha.type = 'button'; bolha.id = 'fc-nuvem';
@@ -223,37 +223,57 @@
     var box = document.createElement('div');
     box.id = 'fc-nuvem-box';
     box.innerHTML = '<form><h3>☁️ Guardar na nuvem</h3>' +
-      '<p>Entre com o mesmo e-mail e senha do Painel ADM. Só precisa fazer isso uma vez em cada aparelho.</p>' +
+      '<p>Digite seu e-mail e senha. Só precisa fazer isso uma vez em cada aparelho.</p>' +
       '<input type="email" name="e" placeholder="E-mail" autocomplete="username" required>' +
-      '<input type="password" name="s" placeholder="Senha" autocomplete="current-password" required>' +
-      '<div class="erro"></div><button class="ok" type="submit">Entrar</button>' +
-      '<button class="x esq" type="button">Esqueci a senha</button>' +
-      '<button class="x" type="button">Agora não</button></form>';
+      '<input type="password" name="s" placeholder="Senha (mínimo 6 letras ou números)" autocomplete="current-password" required>' +
+      '<div class="fcn-erro"></div><button class="fcn-ok" type="submit">Entrar</button>' +
+      '<button class="fcn-b fcn-novo" type="button">Criar acesso novo</button>' +
+      '<button class="fcn-b fcn-esq" type="button">Esqueci a senha</button>' +
+      '<button class="fcn-b fcn-sair" type="button">Agora não</button></form>';
     document.body.appendChild(box);
-    var f = box.querySelector('form'), er = box.querySelector('.erro');
-    box.querySelector('.x:not(.esq)').onclick = function () { box.remove(); };
-    box.querySelector('.esq').onclick = function () {
+    var f = box.querySelector('form'), er = box.querySelector('.fcn-erro');
+    function msg(t, ok) { er.style.color = ok ? '#047857' : ''; er.textContent = t; }
+    function entrou(cred, senha) {
+      msg('Preparando o cadeado…', true);
+      return derivar(senha, cred.user.uid).then(function (k) {
+        chave = k; precisaSenha = false; avisouSenha = false; box.remove();
+        ligar(cred.user.uid);
+      });
+    }
+    box.querySelector('.fcn-sair').onclick = function () { box.remove(); };
+    box.querySelector('.fcn-esq').onclick = function () {
       var em = f.e.value.trim();
-      if (!em) { er.textContent = 'Digite o seu e-mail primeiro.'; f.e.focus(); return; }
-      er.textContent = 'Enviando…';
+      if (!em) { msg('Digite o seu e-mail primeiro.'); f.e.focus(); return; }
+      msg('Enviando…', true);
       firebase.auth().sendPasswordResetEmail(em).then(function () {
-        er.style.color = '#047857';
-        er.textContent = 'Se este e-mail tiver conta, chegou um link para criar senha nova. Veja também o Spam.';
+        msg('Se este e-mail tiver acesso, chegou um link para criar senha nova. Veja também o Spam.', true);
       }).catch(function (e) {
-        er.style.color = '';
-        er.textContent = (e && /user-not-found/.test(e.code)) ? 'Este e-mail não tem conta. Tente o outro e-mail.' : 'Não consegui enviar agora. Confira o e-mail e tente de novo.';
+        msg((e && /user-not-found/.test(e.code)) ? 'Este e-mail não tem acesso. Toque em "Criar acesso novo".' : 'Não consegui enviar agora. Confira o e-mail e tente de novo.');
       });
     };
-    f.onsubmit = function (ev) {
-      ev.preventDefault(); er.textContent = 'Entrando…';
-      var senha = f.s.value;
-      firebase.auth().signInWithEmailAndPassword(f.e.value.trim(), senha).then(function (cred) {
-        er.textContent = 'Preparando o cadeado…';
-        return derivar(senha, cred.user.uid).then(function (k) {
-          chave = k; precisaSenha = false; avisouSenha = false; box.remove();
-          ligar(cred.user.uid);
+    box.querySelector('.fcn-novo').onclick = function () {
+      var em = f.e.value.trim(), senha = f.s.value;
+      if (!em || senha.length < 6) { msg('Digite o e-mail e uma senha com pelo menos 6 letras ou números.'); return; }
+      msg('Criando…', true);
+      firebase.auth().createUserWithEmailAndPassword(em, senha).then(function (cred) { return entrou(cred, senha); })
+        .catch(function (e) {
+          var c = (e && e.code) || '';
+          if (/email-already-in-use/.test(c)) msg('Este e-mail JÁ tem acesso. A senha é que está errada: toque em "Esqueci a senha".');
+          else if (/weak-password/.test(c)) msg('Senha fraca. Use pelo menos 6 letras ou números.');
+          else if (/invalid-email/.test(c)) msg('E-mail escrito errado. Confira.');
+          else msg('Não consegui criar agora (' + c + ').');
         });
-      }).catch(function () { er.textContent = 'E-mail ou senha não conferem. Tente de novo.'; });
+    };
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); msg('Entrando…', true);
+      var senha = f.s.value;
+      firebase.auth().signInWithEmailAndPassword(f.e.value.trim(), senha).then(function (cred) { return entrou(cred, senha); })
+        .catch(function (e) {
+          var c = (e && e.code) || '';
+          if (/too-many-requests/.test(c)) msg('Muitas tentativas. Espere uns minutos e tente de novo.');
+          else if (/network/.test(c)) msg('Sem internet agora. Tente de novo.');
+          else msg('E-mail ou senha não conferem. Digite a senha à mão (sem o preenchimento automático) ou toque em "Esqueci a senha".');
+        });
     };
     setTimeout(function () { f.e.focus(); }, 50);
   }
