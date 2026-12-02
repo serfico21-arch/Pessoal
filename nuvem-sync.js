@@ -198,7 +198,7 @@
       '#fc-nuvem-box form{background:#fff;color:#17332b;border-radius:16px;padding:20px;width:100%;max-width:380px;font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
       '#fc-nuvem-box h3{margin:0 0 6px;font-size:21px}#fc-nuvem-box p{margin:0 0 12px;font-size:15px}' +
       '#fc-nuvem-box input{display:block;width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:0 0 10px;border:1px solid #9ca3af;border-radius:10px}' +
-      '#fc-nuvem-box button{font-size:18px;font-weight:700;padding:12px 16px;border-radius:10px;border:0;cursor:pointer}' +
+      '#fc-nuvem-box button{display:block;position:static;float:none;box-sizing:border-box;font-size:18px;font-weight:700;padding:12px 16px;border-radius:10px;border:0;cursor:pointer}' +
       '#fc-nuvem-box .ok{background:#047857;color:#fff;width:100%}#fc-nuvem-box .x{background:#e5e7eb;color:#111;width:100%;margin-top:8px}' +
       '#fc-nuvem-box .erro{color:#b91c1c;font-weight:700;min-height:1.2em}@media print{#fc-nuvem{display:none!important}}';
     document.head.appendChild(st);
@@ -227,10 +227,23 @@
       '<input type="email" name="e" placeholder="E-mail" autocomplete="username" required>' +
       '<input type="password" name="s" placeholder="Senha" autocomplete="current-password" required>' +
       '<div class="erro"></div><button class="ok" type="submit">Entrar</button>' +
+      '<button class="x esq" type="button">Esqueci a senha</button>' +
       '<button class="x" type="button">Agora não</button></form>';
     document.body.appendChild(box);
     var f = box.querySelector('form'), er = box.querySelector('.erro');
-    box.querySelector('.x').onclick = function () { box.remove(); };
+    box.querySelector('.x:not(.esq)').onclick = function () { box.remove(); };
+    box.querySelector('.esq').onclick = function () {
+      var em = f.e.value.trim();
+      if (!em) { er.textContent = 'Digite o seu e-mail primeiro.'; f.e.focus(); return; }
+      er.textContent = 'Enviando…';
+      firebase.auth().sendPasswordResetEmail(em).then(function () {
+        er.style.color = '#047857';
+        er.textContent = 'Se este e-mail tiver conta, chegou um link para criar senha nova. Veja também o Spam.';
+      }).catch(function (e) {
+        er.style.color = '';
+        er.textContent = (e && /user-not-found/.test(e.code)) ? 'Este e-mail não tem conta. Tente o outro e-mail.' : 'Não consegui enviar agora. Confira o e-mail e tente de novo.';
+      });
+    };
     f.onsubmit = function (ev) {
       ev.preventDefault(); er.textContent = 'Entrando…';
       var senha = f.s.value;
