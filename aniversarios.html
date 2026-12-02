@@ -36,9 +36,15 @@ input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid
 .k{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.k div{flex:1;min-width:120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k b{display:block;font-size:19px}.k span{font-size:12px;color:var(--mu)}
 .r{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.r h3{font-size:16px}.r p{font-size:13px;color:var(--mu);margin-top:2px;white-space:pre-wrap}
 .t{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--in);border:1px solid var(--line)}.t.x{color:var(--ruim);border-color:var(--ruim)}.t.o{color:var(--ok);border-color:var(--ok)}.t.a{color:var(--am);border-color:var(--am)}
-.ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.v{text-align:center;color:var(--mu);padding:24px}
+.ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* AVISO VERMELHO no dia do aniversário */
+.hj{background:#d32f2f;color:#fff;border-radius:14px;padding:16px;margin-bottom:12px;font-size:18px;font-weight:700;animation:pisca 1.2s ease-in-out 4}.hj ul{margin:8px 0 0 20px;font-size:17px}.hj a{color:#fff}
+.c.hoje{border:3px solid #d32f2f;background:#fdecec}.c.hoje h3{color:#d32f2f;font-size:19px}@media(prefers-color-scheme:dark){.c.hoje{background:#4a1f26}.c.hoje h3{color:#ff8a8a}}
+.t.h{background:#d32f2f;color:#fff;border-color:#d32f2f;font-size:13px}
+@keyframes pisca{50%{opacity:.6}}.v{text-align:center;color:var(--mu);padding:24px}
 </style></head><body><div class="w">
 <header><a class="b s p" href="index.html">← Painel</a><h1>Aniversariantes<small>Família, membros, amigos e clientes: nunca esqueça uma data</small></h1></header>
+<div class="hj" id="hj" hidden></div>
 <div class="k" id="k"></div>
 <div class="c"><form id="fm" onsubmit="return false"><div class="f" id="cp"></div>
 <div class="ac"><button class="b" id="sv">Salvar</button><button class="b s" id="cn" type="button" hidden>Cancelar edição</button></div></form></div>
@@ -48,12 +54,12 @@ input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid
 <p class="v" style="font-size:12px">Os dados ficam salvos só neste navegador. Faça o backup na aba Controle do painel.</p>
 </div><script>
 var CFG={id:'aniv',tel:'tel',nota:'obs',
-campos:[{k:'nome',n:'Nome'},{k:'tel',n:'Telefone (WhatsApp)',t:'tel'},{k:'nasc',n:'Data de nascimento',t:'data'},
+campos:[{k:'nome',n:'Nome'},{k:'tel',n:'Telefone (WhatsApp)',t:'tel'},{k:'nasc',n:'Aniversário (dia/mês)',t:'dm',ph:'ex: 15/03'},
 {k:'rel',n:'Relação',t:'sel',filtro:1,o:['Família','Membro da igreja','Amigo','Cliente','Outro']},{k:'obs',n:'Observação',t:'area'}],
 ordem:function(o){var d=prox(o);return d==null?9e6:d},
-info:function(o){var d=prox(o),n=anos(o),t=null;if(d!=null)t=d==0?['Hoje! 🎉','a']:d<=7?['Em '+d+' d','a']:['Em '+d+' d','o'];
- return{linha:[o.rel,o.nasc?br(o.nasc).slice(0,5)+(n!=null?' · fará '+n+' anos':''):''].filter(Boolean),tag:t}},
-msg:function(o){return 'Parabéns, '+o.nome.split(' ')[0]+'! Que Deus abençoe grandemente a sua vida neste dia. Feliz aniversário! 🎂'},
+info:function(o){var d=prox(o),n=anos(o),t=null;if(d!=null)t=d==0?['🎂 HOJE!','h']:d<=7?['Em '+d+' d','a']:['Em '+d+' d','o'];
+ return{linha:[o.rel,o.nasc?'🎂 '+br(o.nasc).slice(0,5)+(n!=null&&!/^0000/.test(o.nasc)?' · fará '+n+' anos':''):'sem data ainda'].filter(Boolean),tag:t}},
+msg:function(o){return 'Parabéns, '+o.nome.split(' ')[0]+'! Que Deus abençoe grandemente a sua vida neste dia. Feliz aniversário! 🎂\n\nPr. Sérgio Costa — OBPC Jd. São Fernando'},
 kpis:function(D){var m=D.filter(function(o){var d=prox(o);return d!=null&&d<=30}).length,h=D.filter(function(o){return prox(o)==0}).length;return[['Cadastrados',D.length],['Hoje',h],['Nos próximos 30 dias',m]]}};
 
 function venc(s){var d=dd(s);return d?Math.round((d-hoje())/864e5):null}
@@ -74,7 +80,7 @@ document.getElementById('cp').innerHTML=CFG.campos.map(function(f){
  var h='<div class="'+(f.t=='area'?'l':'')+'"><label for="'+ID(f)+'">'+E(f.n)+'</label>';
  if(f.t=='sel')h+='<select id="'+ID(f)+'">'+f.o.map(function(o){return'<option>'+E(o)+'</option>'}).join('')+'</select>';
  else if(f.t=='area')h+='<textarea id="'+ID(f)+'"></textarea>';
- else h+='<input id="'+ID(f)+'" type="'+(f.t=='tel'?'tel':f.t=='data'?'date':f.t=='num'?'text':'text')+'"'+(f.t=='num'?' inputmode="decimal"':'')+(f.ph?' placeholder="'+E(f.ph)+'"':'')+'>';
+ else h+='<input id="'+ID(f)+'" type="'+(f.t=='tel'?'tel':f.t=='data'?'date':f.t=='num'?'text':'text')+'"'+(f.t=='num'?' inputmode="decimal"':f.t=='dm'?' inputmode="numeric" maxlength="5"':'')+(f.ph?' placeholder="'+E(f.ph)+'"':'')+'>';
  return h+'</div>'}).join('');
 var fs=CFG.campos.filter(function(f){return f.t=='sel'&&f.filtro})[0];
 if(fs)document.getElementById('fw').innerHTML='<label>'+E(fs.n)+'</label><select id="fl"><option value="">Todos</option>'+fs.o.map(function(o){return'<option>'+E(o)+'</option>'}).join('')+'</select>';
@@ -83,6 +89,10 @@ lim();
 document.getElementById('sv').onclick=function(){
  var o={};CFG.campos.forEach(function(f){o[f.k]=document.getElementById(ID(f)).value.trim()});
  if(!o[CFG.campos[0].k]){alert('Preencha: '+CFG.campos[0].n);return}
+ CFG.campos.forEach(function(f){if(f.t!='dm'||!o[f.k])return;var m=o[f.k].match(/^(\d{1,2})\D+(\d{1,2})/);
+  if(!m||+m[1]<1||+m[1]>31||+m[2]<1||+m[2]>12){alert('Escreva o aniversário assim: dia/mês (ex: 15/03)');o.erro=1;return}
+  o[f.k]='0000-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2)});if(o.erro)return;
+ if(ed!=null&&D[ed].nasc&&o.nasc&&D[ed].nasc.slice(5)===o.nasc.slice(5))o.nasc=D[ed].nasc;
  if(ed==null){o.id=Date.now();D.unshift(o)}else{o.id=D[ed].id;D[ed]=o}
  gr();lim();pinta()};
 document.getElementById('cn').onclick=lim;
@@ -92,19 +102,34 @@ function pinta(){
   if(fl&&x.o[fs.k]!==fl)return false;
   return !q||JSON.stringify(x.o).toLowerCase().indexOf(q)>-1});
  if(CFG.ordem)L.sort(function(a,b){return CFG.ordem(a.o)-CFG.ordem(b.o)});
+ var HJ=D.filter(function(o){return prox(o)==0}),hj=document.getElementById('hj');hj.hidden=!HJ.length;
+ if(HJ.length)hj.innerHTML='🎂 HOJE É ANIVERSÁRIO! Não esqueça de dar os parabéns:<ul>'+HJ.map(function(o){var w=tel(o[CFG.tel]);return'<li>'+E(o.nome)+(w?' · <a target="_blank" rel="noopener" href="'+w+'?text='+encodeURIComponent(CFG.msg(o))+'">mandar WhatsApp</a>':'')+'</li>'}).join('')+'</ul>';
  document.getElementById('k').innerHTML=CFG.kpis(D).map(function(k){return'<div><b>'+E(k[1])+'</b><span>'+E(k[0])+'</span></div>'}).join('');
  document.getElementById('ls').innerHTML=L.length?L.map(function(x){var o=x.o,s=CFG.info(o),w=tel(o[CFG.tel]);
-  return'<div class="c"><div class="r"><div><h3>'+E(o[CFG.campos[0].k])+'</h3><p>'+s.linha.map(E).join(' · ')+(o[CFG.nota]?'\n'+E(o[CFG.nota]):'')+'</p></div>'+(s.tag?'<span class="t '+s.tag[1]+'">'+E(s.tag[0])+'</span>':'')+'</div>'
+  return'<div class="c'+(prox(o)==0?' hoje':'')+'"><div class="r"><div><h3>'+E(o[CFG.campos[0].k])+'</h3><p>'+s.linha.map(E).join(' · ')+(o[CFG.nota]?'\n'+E(o[CFG.nota]):'')+'</p></div>'+(s.tag?'<span class="t '+s.tag[1]+'">'+E(s.tag[0])+'</span>':'')+'</div>'
   +'<div class="ac">'+(w?'<a class="b p" target="_blank" rel="noopener" href="'+w+(CFG.msg?'?text='+encodeURIComponent(CFG.msg(o)):'')+'">WhatsApp</a>':'')
   +(CFG.fim?'<button class="b s p" onclick="fim('+x.i+')">'+E(CFG.fim.n)+'</button>':'')
   +'<button class="b s p" onclick="edi('+x.i+')">Editar</button><button class="b s p" onclick="exc('+x.i+')">Excluir</button></div></div>'}).join(''):'<p class="v">Nada cadastrado ainda.</p>'}
-function edi(i){ed=i;CFG.campos.forEach(function(f){document.getElementById(ID(f)).value=D[i][f.k]||''});document.getElementById('cn').hidden=false;document.getElementById('sv').textContent='Salvar alteração';scrollTo(0,0)}
+function edi(i){ed=i;CFG.campos.forEach(function(f){var v=D[i][f.k]||'';if(f.t=='dm'&&v)v=br(v).slice(0,5);document.getElementById(ID(f)).value=v});document.getElementById('cn').hidden=false;document.getElementById('sv').textContent='Salvar alteração';scrollTo(0,0)}
 function exc(i){if(confirm('Excluir "'+D[i][CFG.campos[0].k]+'"?')){D.splice(i,1);gr();pinta()}}
 function fim(i){D[i][CFG.fim.k]=CFG.fim.v;gr();pinta()}
 document.getElementById('q').oninput=pinta;if(fs)document.getElementById('fl').onchange=pinta;
 document.getElementById('csv').onclick=function(){
- var c=CFG.campos.map(function(f){return f.n}),t=[c].concat(D.map(function(o){return CFG.campos.map(function(f){return o[f.k]||''})}));
+ var c=CFG.campos.map(function(f){return f.n}),t=[c].concat(D.map(function(o){return CFG.campos.map(function(f){var v=o[f.k]||'';return f.t=='dm'&&v?br(v).slice(0,5):v})}));
  var s='\ufeff'+t.map(function(r){return r.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=CFG.id+'.csv';a.click()};
+/* IMPORTAR POR LINK (dez/2026): aniversarios.html#imp=<lista> junta os nomes na lista deste navegador.
+   Nunca apaga nada: se o nome já existe, só preenche o que estiver vazio (data, telefone). */
+(function(){var h=location.hash;if(h.indexOf('#imp=')!==0)return;
+ try{var L=JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){alert('Link de importação com problema.');return}
+ function nn(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim()}
+ var novos=0,atu=0,base=Date.now();
+ (Array.isArray(L)?L:[]).forEach(function(o,i){if(!o||!o.nome)return;
+  var j=-1;D.forEach(function(x,k){if(nn(x.nome)===nn(o.nome))j=k});
+  if(j<0){D.push({id:base+i,nome:o.nome,tel:o.tel||'',nasc:o.nasc||'',rel:o.rel||'Membro da igreja',obs:o.obs||''});novos++}
+  else{var x=D[j],m=0;['tel','nasc'].forEach(function(k){if(!x[k]&&o[k]){x[k]=o[k];m=1}});if(m)atu++}});
+ gr();history.replaceState(null,'',location.pathname);
+ setTimeout(function(){alert('Pronto! '+novos+' novos cadastrados'+(atu?' e '+atu+' atualizados':'')+'.')},300)})();
 pinta();
+window.addEventListener('hashchange',function(){if(location.hash.indexOf('#imp=')===0)location.reload()});
 </script></body></html>
