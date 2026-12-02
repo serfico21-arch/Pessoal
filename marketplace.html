@@ -76,7 +76,11 @@ var DB="https://fcosta2026-847c3-default-rtdb.firebaseio.com",SITE="https://fcos
 var MKT="https://www.facebook.com/marketplace/";
 /* No Android, o app do Facebook "rouba" o link e cai numa busca vazia. Por isso abrimos o formulário no Chrome. */
 var FORM="https://www.facebook.com/marketplace/create/rental",ANDROID=/Android/i.test(navigator.userAgent);
-function abrirForm(){if(ANDROID){location.href="intent://www.facebook.com/marketplace/create/rental#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(FORM)+";end"}else window.open(FORM,"_blank","noopener")}
+/* Se em 2,5 s nada abrir (ex.: navegador que não aceita o atalho do Chrome), abre o endereço normal numa aba nova. */
+function abrirForm(){if(!ANDROID){window.open(FORM,"_blank","noopener");return}
+ var saiu=false;function v(){if(document.hidden)saiu=true}document.addEventListener("visibilitychange",v);
+ try{location.href="intent://www.facebook.com/marketplace/create/rental#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(FORM)+";end"}catch(e){}
+ setTimeout(function(){document.removeEventListener("visibilitychange",v);if(!saiu){window.open(FORM,"_blank","noopener");toast("Se abrir uma busca vazia, use o app: sua foto › Criar anúncio")}},2500)}
 var CFG={nome:"Sérgio Costa",creci:"CRECI-SP 294791-F",whats:"11993509109"};
 try{var o=JSON.parse(localStorage.getItem("pub2_fcosta")||"null");if(o&&o.cfg){["nome","creci","whats"].forEach(function(k){if(o.cfg[k])CFG[k]=o.cfg[k]})}}catch(e){}
 var IM=[],cur=null,busca="",FEITO={},CARREGOU=false;
