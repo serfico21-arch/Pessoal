@@ -36,9 +36,15 @@ input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid
 .k{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.k div{flex:1;min-width:120px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}.k b{display:block;font-size:19px}.k span{font-size:12px;color:var(--mu)}
 .r{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}.r h3{font-size:16px}.r p{font-size:13px;color:var(--mu);margin-top:2px;white-space:pre-wrap}
 .t{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--in);border:1px solid var(--line)}.t.x{color:var(--ruim);border-color:var(--ruim)}.t.o{color:var(--ok);border-color:var(--ok)}.t.a{color:var(--am);border-color:var(--am)}
-.ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.v{text-align:center;color:var(--mu);padding:24px}
+.ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* AVISO VERMELHO no dia do aniversário */
+.hj{background:#d32f2f;color:#fff;border-radius:14px;padding:16px;margin-bottom:12px;font-size:18px;font-weight:700;animation:pisca 1.2s ease-in-out 4}.hj ul{margin:8px 0 0 20px;font-size:17px}.hj a{color:#fff}
+.c.hoje{border:3px solid #d32f2f;background:#fdecec}.c.hoje h3{color:#d32f2f;font-size:19px}@media(prefers-color-scheme:dark){.c.hoje{background:#4a1f26}.c.hoje h3{color:#ff8a8a}}
+.t.h{background:#d32f2f;color:#fff;border-color:#d32f2f;font-size:13px}
+@keyframes pisca{50%{opacity:.6}}.v{text-align:center;color:var(--mu);padding:24px}
 </style></head><body><div class="w">
 <header><a class="b s p" href="index.html">← Painel</a><h1>Aniversariantes<small>Família, membros, amigos e clientes: nunca esqueça uma data</small></h1></header>
+<div class="hj" id="hj" hidden></div>
 <div class="k" id="k"></div>
 <div class="c"><form id="fm" onsubmit="return false"><div class="f" id="cp"></div>
 <div class="ac"><button class="b" id="sv">Salvar</button><button class="b s" id="cn" type="button" hidden>Cancelar edição</button></div></form></div>
@@ -51,7 +57,7 @@ var CFG={id:'aniv',tel:'tel',nota:'obs',
 campos:[{k:'nome',n:'Nome'},{k:'tel',n:'Telefone (WhatsApp)',t:'tel'},{k:'nasc',n:'Data de nascimento',t:'data'},
 {k:'rel',n:'Relação',t:'sel',filtro:1,o:['Família','Membro da igreja','Amigo','Cliente','Outro']},{k:'obs',n:'Observação',t:'area'}],
 ordem:function(o){var d=prox(o);return d==null?9e6:d},
-info:function(o){var d=prox(o),n=anos(o),t=null;if(d!=null)t=d==0?['Hoje! 🎉','a']:d<=7?['Em '+d+' d','a']:['Em '+d+' d','o'];
+info:function(o){var d=prox(o),n=anos(o),t=null;if(d!=null)t=d==0?['🎂 HOJE!','h']:d<=7?['Em '+d+' d','a']:['Em '+d+' d','o'];
  return{linha:[o.rel,o.nasc?br(o.nasc).slice(0,5)+(n!=null?' · fará '+n+' anos':''):''].filter(Boolean),tag:t}},
 msg:function(o){return 'Parabéns, '+o.nome.split(' ')[0]+'! Que Deus abençoe grandemente a sua vida neste dia. Feliz aniversário! 🎂'},
 kpis:function(D){var m=D.filter(function(o){var d=prox(o);return d!=null&&d<=30}).length,h=D.filter(function(o){return prox(o)==0}).length;return[['Cadastrados',D.length],['Hoje',h],['Nos próximos 30 dias',m]]}};
@@ -92,9 +98,11 @@ function pinta(){
   if(fl&&x.o[fs.k]!==fl)return false;
   return !q||JSON.stringify(x.o).toLowerCase().indexOf(q)>-1});
  if(CFG.ordem)L.sort(function(a,b){return CFG.ordem(a.o)-CFG.ordem(b.o)});
+ var HJ=D.filter(function(o){return prox(o)==0}),hj=document.getElementById('hj');hj.hidden=!HJ.length;
+ if(HJ.length)hj.innerHTML='🎂 HOJE É ANIVERSÁRIO! Não esqueça de dar os parabéns:<ul>'+HJ.map(function(o){var w=tel(o[CFG.tel]);return'<li>'+E(o.nome)+(w?' · <a target="_blank" rel="noopener" href="'+w+'?text='+encodeURIComponent(CFG.msg(o))+'">mandar WhatsApp</a>':'')+'</li>'}).join('')+'</ul>';
  document.getElementById('k').innerHTML=CFG.kpis(D).map(function(k){return'<div><b>'+E(k[1])+'</b><span>'+E(k[0])+'</span></div>'}).join('');
  document.getElementById('ls').innerHTML=L.length?L.map(function(x){var o=x.o,s=CFG.info(o),w=tel(o[CFG.tel]);
-  return'<div class="c"><div class="r"><div><h3>'+E(o[CFG.campos[0].k])+'</h3><p>'+s.linha.map(E).join(' · ')+(o[CFG.nota]?'\n'+E(o[CFG.nota]):'')+'</p></div>'+(s.tag?'<span class="t '+s.tag[1]+'">'+E(s.tag[0])+'</span>':'')+'</div>'
+  return'<div class="c'+(prox(o)==0?' hoje':'')+'"><div class="r"><div><h3>'+E(o[CFG.campos[0].k])+'</h3><p>'+s.linha.map(E).join(' · ')+(o[CFG.nota]?'\n'+E(o[CFG.nota]):'')+'</p></div>'+(s.tag?'<span class="t '+s.tag[1]+'">'+E(s.tag[0])+'</span>':'')+'</div>'
   +'<div class="ac">'+(w?'<a class="b p" target="_blank" rel="noopener" href="'+w+(CFG.msg?'?text='+encodeURIComponent(CFG.msg(o)):'')+'">WhatsApp</a>':'')
   +(CFG.fim?'<button class="b s p" onclick="fim('+x.i+')">'+E(CFG.fim.n)+'</button>':'')
   +'<button class="b s p" onclick="edi('+x.i+')">Editar</button><button class="b s p" onclick="exc('+x.i+')">Excluir</button></div></div>'}).join(''):'<p class="v">Nada cadastrado ainda.</p>'}

@@ -272,6 +272,9 @@ body[data-view=controle]{--ac:var(--cy)}
 .kpi span{font-size:12px;color:var(--texto-muted)}
 .kpi.warn{border-color:color-mix(in srgb,var(--am) 55%,var(--line))}
 .alertas{display:flex;flex-direction:column;gap:8px;margin:16px 0 0}
+.aniv-hoje{display:flex;align-items:center;gap:14px;margin:12px 0;padding:16px 18px;border-radius:16px;background:#d32f2f;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(211,47,47,.35);animation:aniv-pisca 1.2s ease-in-out 5}
+.aniv-hoje>span:first-child{font-size:34px}.aniv-hoje b{display:block;font:800 20px 'Sora',sans-serif;color:#fff}.aniv-hoje small{display:block;font-size:17px;color:#fff;font-weight:600}.aniv-hoje em{font-size:13px;color:#ffe0e0}
+@keyframes aniv-pisca{50%{opacity:.65}}
 .alerta{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border-radius:14px;text-align:left;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c) 9%,var(--card));cursor:pointer}
 .alerta>i:first-child{font-size:22px;color:var(--c)}
 .alerta>span{flex:1;min-width:0}.alerta b{display:block;font:600 14px 'Sora',sans-serif}.alerta small{font-size:12px;color:var(--texto-muted)}
@@ -1365,6 +1368,15 @@ var FERRAMENTAS = [
     abrirDlg(d);
   });
 
+  /* ═══ AVISO VERMELHO DE ANIVERSÁRIO (dez/2026): lê a lista da página aniversarios.html (fc_aniv, mesmo navegador)
+     e mostra uma faixa vermelha no Início e na aba Pastor no dia do aniversário. ═══ */
+  function anivHojeHtml() {
+    var l = lerLista('fc_aniv'), d = new Date(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var hj = l.filter(function (o) { return o && o.nasc && String(o.nasc).slice(5) === md; });
+    if (!hj.length) return '';
+    return '<a class="aniv-hoje" href="aniversarios.html"><span>🎂</span><span><b>HOJE É ANIVERSÁRIO!</b><small>' +
+      esc(hj.map(function (o) { return o.nome; }).join(', ')) + '</small><em>Toque para dar os parabéns</em></span></a>';
+  }
   function htmlInicio() {
     var itens = ligar(todosItens());
     var d = new Date(), h = d.getHours();
@@ -1390,7 +1402,7 @@ var FERRAMENTAS = [
       ['ti-book-2', 'Pastor', 'Sermões, Bíblia e igreja', '--pk', 'go', 'pastor'],
       ['ti-search', 'Procurar', 'Achar qualquer ferramenta', '--sl', 'open', 'busca']
     ];
-    var topo = html + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
+    var topo = html + anivHojeHtml() + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
       var miolo = '<i class="ti ' + b[0] + '"></i><b>' + esc(b[1]) + '</b><small>' + esc(b[2]) + '</small>', st = ' style="--c:var(' + b[3] + ')"';
       if (b[4] === 'link') return '<a class="simples-btn"' + st + ' href="' + esc(b[5]) + '"' + (b[5].indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') + '>' + miolo + '</a>';
       return '<button type="button" class="simples-btn"' + st + (b[4] === 'go' ? ' data-go="' : ' data-open="') + b[5] + '"' + (b[5] === 'compartilhar' ? ' data-sh-pg="0"' : '') + '>' + miolo + '</button>';
@@ -1636,7 +1648,7 @@ var FERRAMENTAS = [
     var lista = itens.filter(function (i) { return i.m === m; });
     var cab = '<section class="mhead" style="--c:var(' + M.c + ')"><span class="mh-ic' + (m === 'corretor' ? ' logo' : '') + '">' + (m === 'corretor' ? '<img src="' + logoSrc() + '" alt="FCosta" />' : '<i class="ti ' + esc(M.i) + '"></i>') + '</span><div><small class="nivel">Aba</small><h1>' + esc(M.n) + '<button type="button" class="lapis" data-ed="nome-m:' + esc(m) + '" title="Mudar o nome desta aba" aria-label="Renomear a aba ' + esc(M.n) + '"><i class="ti ti-pencil"></i></button></h1><p>' + esc(M.d) + '</p></div>' +
       '<button type="button" class="btn-mini" data-ed="toggle"><i class="ti ti-' + (edicao ? 'check' : 'edit') + '"></i>' + (edicao ? 'Pronto' : 'Editar') + '</button></section>';
-    var html = cab + (edicao ? '' : '<button type="button" class="busca-pill" data-open="busca" style="margin-bottom:6px"><i class="ti ti-search"></i><span>Buscar ferramenta ou página…</span><kbd>/</kbd></button>');
+    var html = cab + (m === 'pastor' && !edicao ? anivHojeHtml() : '') + (edicao ? '' : '<button type="button" class="busca-pill" data-open="busca" style="margin-bottom:6px"><i class="ti ti-search"></i><span>Buscar ferramenta ou página…</span><kbd>/</kbd></button>');
     /* Divulgação: botões grandes no topo. 1º os 3 botões de divulgação (Meta Business Suite, Messenger e WhatsApp), 2º Divulgar imóvel, 3º captação.
        A lista de endereços das redes (data-go="redes") saiu daqui, mas continua no menu ☰ "Redes Sociais". */
     if (m === 'divulgacao' && !edicao) html += metaDivulgarHtml() + '<div class="sub-abas">' +
