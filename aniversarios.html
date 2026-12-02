@@ -114,5 +114,18 @@ document.getElementById('csv').onclick=function(){
  var c=CFG.campos.map(function(f){return f.n}),t=[c].concat(D.map(function(o){return CFG.campos.map(function(f){return o[f.k]||''})}));
  var s='\ufeff'+t.map(function(r){return r.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=CFG.id+'.csv';a.click()};
+/* IMPORTAR POR LINK (dez/2026): aniversarios.html#imp=<lista> junta os nomes na lista deste navegador.
+   Nunca apaga nada: se o nome já existe, só preenche o que estiver vazio (data, telefone). */
+(function(){var h=location.hash;if(h.indexOf('#imp=')!==0)return;
+ try{var L=JSON.parse(decodeURIComponent(escape(atob(h.slice(5).replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){alert('Link de importação com problema.');return}
+ function nn(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim()}
+ var novos=0,atu=0,base=Date.now();
+ (Array.isArray(L)?L:[]).forEach(function(o,i){if(!o||!o.nome)return;
+  var j=-1;D.forEach(function(x,k){if(nn(x.nome)===nn(o.nome))j=k});
+  if(j<0){D.push({id:base+i,nome:o.nome,tel:o.tel||'',nasc:o.nasc||'',rel:o.rel||'Membro da igreja',obs:o.obs||''});novos++}
+  else{var x=D[j],m=0;['tel','nasc'].forEach(function(k){if(!x[k]&&o[k]){x[k]=o[k];m=1}});if(m)atu++}});
+ gr();history.replaceState(null,'',location.pathname);
+ setTimeout(function(){alert('Pronto! '+novos+' novos cadastrados'+(atu?' e '+atu+' atualizados':'')+'.')},300)})();
 pinta();
+window.addEventListener('hashchange',function(){if(location.hash.indexOf('#imp=')===0)location.reload()});
 </script></body></html>
