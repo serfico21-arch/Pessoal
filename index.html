@@ -1827,7 +1827,8 @@ var FERRAMENTAS = [
     document.body.setAttribute('data-view', modo);
     [].forEach.call(document.querySelectorAll('.dock [data-go]'), function (b) { var on = b.getAttribute('data-go') === (modo === 'redes' ? 'divulgacao' : modo); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (on && window.innerWidth < 900) try { var d = b.parentNode.closest('.dock') || b.parentNode; d.scrollTo({ left: b.offsetLeft - (d.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } catch (e) { } });
     vistaEl.classList.toggle('edmode', !!edicao && !!MUNDOS[modo]);
-    vistaEl.innerHTML = modo === 'inicio' ? htmlInicio() : modo === 'controle' ? htmlControle() : modo === 'favoritos' ? htmlFavoritos() : modo === 'mapa' ? htmlMapa() : modo === 'sumario' ? htmlSumario() : modo === 'redes' ? htmlRedes() : modo === 'paineis' ? htmlPaineis() : htmlMundo(modo);
+    /* aviso vermelho de aniversário em TODAS as abas (a Central abre na última aba usada) */
+    vistaEl.innerHTML = (modo === 'inicio' || modo === 'pastor' ? '' : anivHojeHtml()) + (modo === 'inicio' ? htmlInicio() : modo === 'controle' ? htmlControle() : modo === 'favoritos' ? htmlFavoritos() : modo === 'mapa' ? htmlMapa() : modo === 'sumario' ? htmlSumario() : modo === 'redes' ? htmlRedes() : modo === 'paineis' ? htmlPaineis() : htmlMundo(modo));
     if (modo === 'controle' && ctAba === 'sites') setTimeout(function () { ctTestarSites(); }, 60);
   }
   function aplicarModo(m) {
