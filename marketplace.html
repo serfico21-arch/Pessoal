@@ -136,15 +136,21 @@ function marca(){FEITO[cur.id]=Date.now();try{localStorage.setItem(KMK,JSON.stri
 /* ===== Fotos: salva no celular para escolher no Facebook ===== */
 function salvarFotos(){var i=cur,l=i.fotos.slice(0,10);if(!l.length){toast("Este imóvel não tem fotos");return}
  toast("Salvando "+l.length+" foto(s)… aguarde");
- l.forEach(function(u,n){setTimeout(function(){fetch(cloud(u,1600)).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(i.codigo||"imovel")+"-"+(n+1)+".jpg";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}).catch(function(){window.open(u,"_blank")})},n*600)});
+ l.forEach(function(u,n){setTimeout(function(){fetch(cloud(u,1600)).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="FCOSTA-MKT-"+(i.codigo||"imovel")+"-"+(n+1)+".jpg";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}).catch(function(){window.open(u,"_blank")})},n*600)});
  var b=$("bfotos");if(b){b.classList.add("feito");b.innerHTML="✅ Fotos salvas<small>Estão na Galeria (pasta Downloads)</small>"}}
 
 /* ===== Telas ===== */
+function card(i){var f=i.fotos[0],fz=FEITO[i.id];return'<button class="imv" data-im="'+esc(i.id)+'">'+(f?'<img loading="lazy" src="'+esc(cloud(f,200))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc([i.codigo,onde(i)].filter(Boolean).join(" · "))+'<br>'+esc(money(i.preco))+'</span>'+(fz?'<br><em>'+(postado(i)?'✅ postado '+quando(fz):'🔁 renovar (postado '+quando(fz)+')')+'</em>':'')+'</div></button>'}
+/* Fila: o que ainda não foi postado (ou foi há 7 dias ou mais) fica em "Para postar". Postou: sai da fila por 7 dias. */
+function postado(i){var fz=FEITO[i.id];return!!fz&&Date.now()-fz<7*864e5}
 function lista(){var t=busca.toLowerCase(),l=IM.filter(function(i){return!t||(i.titulo+" "+i.codigo+" "+i.bairro+" "+i.cidade).toLowerCase().indexOf(t)>-1});
- return l.map(function(i){var f=i.fotos[0],fz=FEITO[i.id];return'<button class="imv" data-im="'+esc(i.id)+'">'+(f?'<img loading="lazy" src="'+esc(cloud(f,200))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc([i.codigo,onde(i)].filter(Boolean).join(" · "))+'<br>'+esc(money(i.preco))+'</span>'+(fz?'<br><em>🛒 no Marketplace '+quando(fz)+'</em>':'')+'</div></button>'}).join("")||'<p class="mut">'+(CARREGOU?'Nenhum imóvel encontrado.':'⏳ Carregando os imóveis…')+'</p>'}
+ if(!l.length)return'<p class="mut">'+(CARREGOU?'Nenhum imóvel encontrado.':'⏳ Carregando os imóveis…')+'</p>';
+ var pe=l.filter(function(i){return!postado(i)}),fe=l.filter(postado);
+ return'<h2 style="margin:6px 0 10px">🟡 Para postar ('+pe.length+')</h2>'+(pe.map(card).join("")||'<div class="dica">🎉 Tudo postado! Os imóveis voltam para cá depois de 7 dias, para renovar.</div>')
+  +(fe.length?'<details class="card" style="margin-top:14px"><summary>✅ Já postados ('+fe.length+'). Voltam para a fila em 7 dias</summary><div style="margin-top:8px">'+fe.map(card).join("")+'</div></details>':'')}
 function render(){var h="";
  if(!cur){
-  h+='<div class="card"><h2>Qual imóvel vai anunciar?</h2><input id="bus" type="search" placeholder="🔎 Procurar (nome, código, bairro)" value="'+esc(busca)+'" aria-label="Procurar imóvel"></div><div id="lis">'+lista()+'</div>';
+  h+='<div class="card"><h2>Qual imóvel vai anunciar?</h2><p class="mut">Toque no imóvel. Depois de postar, toque em <b>Já postei</b> e ele sai da fila.</p><input id="bus" type="search" placeholder="🔎 Procurar (nome, código, bairro)" value="'+esc(busca)+'" aria-label="Procurar imóvel"></div><div id="lis">'+lista()+'</div>';
   $("app").innerHTML=h;var b=$("bus");if(b)b.oninput=function(){busca=this.value;$("lis").innerHTML=lista()};return}
  var i=cur,f=i.fotos[0],fz=FEITO[i.id],nf=Math.min(10,i.fotos.length);
  h+='<div class="card esc">'+(f?'<img src="'+esc(cloud(f,300))+'" alt="">':'')+'<div><b>'+esc(i.titulo)+'</b><span class="mut">'+esc([i.codigo,onde(i),money(i.preco)].filter(Boolean).join(" · "))+'</span><br><a href="#" data-a="trocar">Trocar imóvel</a></div></div>';
@@ -159,7 +165,9 @@ function render(){var h="";
  h+='<details class="card"><summary>O Facebook pediu preço, quartos ou endereço? Toque aqui</summary><p class="mut" style="margin-top:8px">Toque no que precisar. Ele copia. Depois cole no Facebook.</p><div class="ficha">'
   +ficha(i).map(function(x,n){return'<button data-fi="'+n+'"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></button>'}).join("")
   +'</div></details>';
- h+='<button class="btn" data-a="trocar">🏠 Anunciar outro imóvel</button>';
+ h+='<div class="card"><div class="passo"><span class="n">6</span><div class="fb4"><p><b>Liberar espaço no celular:</b></p><ol><li>Abra o app <b>Arquivos</b> (ou <b>Meus Arquivos</b>) › <b>Downloads</b>.</li><li>Segure o dedo numa foto <b>FCOSTA-MKT</b> e marque as outras.</li><li>Toque na <b>Lixeira</b>.</li></ol><p class="mut">As fotos continuam guardadas aqui na Central. Para postar de novo, é só tocar em Salvar as fotos.</p></div></div>'
+  +'<button class="btn ok" data-a="postei">✅ Já postei. Tirar da fila</button></div>';
+ h+='<button class="btn" data-a="trocar">🏠 Voltar para a fila</button>';
  $("app").innerHTML=h}
 document.addEventListener("click",function(e){var t=e.target.closest("[data-im],[data-a],[data-fi]");if(!t)return;
  if(t.dataset.im){cur=IM.filter(function(i){return i.id===t.dataset.im})[0]||null;render();window.scrollTo(0,0);return}
@@ -168,8 +176,9 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-im],
  if(a==="trocar"){cur=null;render();window.scrollTo(0,0)}
  else if(a==="fotos")salvarFotos();
  else if(a==="desc"){copiar(textoMkt(cur));t.classList.add("feito");t.textContent="✅ Texto copiado";toast("Texto copiado")}
- else if(a==="ir"){marca();abrirForm()}
- else if(a==="app"){marca();window.open(MKT,"_blank","noopener")}});
+ else if(a==="ir"){abrirForm()}
+ else if(a==="app"){window.open(MKT,"_blank","noopener")}
+ else if(a==="postei"){marca();toast("✅ Tirado da fila. Volta em 7 dias para renovar.");cur=null;render();window.scrollTo(0,0)}});
 render();carregar();
 })();
 </script>
