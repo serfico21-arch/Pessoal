@@ -275,6 +275,9 @@ body[data-view=controle]{--ac:var(--cy)}
 .kpi.warn{border-color:color-mix(in srgb,var(--am) 55%,var(--line))}
 .alertas{display:flex;flex-direction:column;gap:8px;margin:16px 0 0}
 .aniv-hoje{display:flex;align-items:center;gap:14px;margin:12px 0;padding:16px 18px;border-radius:16px;background:#d32f2f;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(211,47,47,.35);animation:aniv-pisca 1.2s ease-in-out 5}
+.mkt-msg{margin:12px 0}.mkt-msg-bt{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;background:#0866ff;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(8,102,255,.25)}
+.mkt-msg-bt>span:first-child{font-size:30px}.mkt-msg-bt b{display:block;font:800 18px 'Sora',sans-serif;color:#fff}.mkt-msg-bt small{display:block;font-size:15px;color:#e8f0ff}
+.mkt-msg details{margin-top:8px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:14px;background:var(--card,#fff)}.mkt-msg summary{font-weight:700;font-size:16px;cursor:pointer;min-height:40px;display:flex;align-items:center}.mkt-msg ol{padding-left:22px;margin:8px 0 4px;font-size:16px;line-height:1.5}.mkt-msg li{margin-bottom:8px}
 .mkt-renovar{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px 18px;border-radius:16px;background:#e65100;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(230,81,0,.3)}
 .mkt-renovar>span:first-child{font-size:30px}.mkt-renovar b{display:block;font:800 18px 'Sora',sans-serif;color:#fff}.mkt-renovar small{display:block;font-size:16px;color:#fff;font-weight:600}.mkt-renovar em{font-size:13px;color:#ffe9d6}
 .aniv-hoje>span:first-child{font-size:34px}.aniv-hoje b{display:block;font:800 20px 'Sora',sans-serif;color:#fff}.aniv-hoje small{display:block;font-size:17px;color:#fff;font-weight:600}.aniv-hoje em{font-size:13px;color:#ffe0e0}
@@ -1395,6 +1398,17 @@ var FERRAMENTAS = [
       (nomes.length ? esc(nomes.slice(0, 3).join(', ')) + (ids.length > 3 ? ' e mais ' + (ids.length - 3) : '') : ids.length + (ids.length === 1 ? ' imóvel' : ' imóveis')) +
       '</small><em>Toque para renovar</em></span></a>';
   }
+  /* Botão "Mensagens do Marketplace" (dez/2026): o Facebook não deixa site ler as mensagens do perfil, então abrimos a caixa
+     do Marketplace e ensinamos a ligar as notificações para não perder nenhuma. */
+  function mktMsgHtml() {
+    return '<div class="mkt-msg"><a class="mkt-msg-bt" href="https://www.facebook.com/marketplace/inbox/" target="_blank" rel="noopener"><span>💬</span><span><b>Mensagens do Marketplace</b><small>Ver quem chamou nos seus anúncios</small></span></a>' +
+      '<details><summary>🔔 Ligar os avisos para não perder mensagens</summary><ol>' +
+      '<li>No <b>celular</b>: Configurações › <b>Apps</b> › <b>Messenger</b> › <b>Notificações</b> › ligue <b>tudo</b>.</li>' +
+      '<li>Ainda em Apps › Messenger › <b>Bateria</b> › escolha <b>Sem restrições</b>. Assim o aviso chega na hora.</li>' +
+      '<li>Faça o mesmo com o app <b>Facebook</b> (Apps › Facebook › Notificações › ligue tudo).</li>' +
+      '<li>No app <b>Facebook</b>: ☰ Menu › ⚙️ Configurações › <b>Notificações</b> › <b>Marketplace</b> › ligue <b>Permitir notificações</b> e <b>Push</b>.</li>' +
+      '<li>No <b>Messenger</b>: toque na sua foto › <b>Notificações e sons</b> › deixe <b>ligado</b>.</li></ol></details></div>';
+  }
   function htmlInicio() {
     var itens = ligar(todosItens());
     var d = new Date(), h = d.getHours();
@@ -1420,7 +1434,7 @@ var FERRAMENTAS = [
       ['ti-book-2', 'Pastor', 'Sermões, Bíblia e igreja', '--pk', 'go', 'pastor'],
       ['ti-search', 'Procurar', 'Achar qualquer ferramenta', '--sl', 'open', 'busca']
     ];
-    var topo = html + anivHojeHtml() + mktRenovarHtml() + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
+    var topo = html + anivHojeHtml() + mktRenovarHtml() + mktMsgHtml() + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
       var miolo = '<i class="ti ' + b[0] + '"></i><b>' + esc(b[1]) + '</b><small>' + esc(b[2]) + '</small>', st = ' style="--c:var(' + b[3] + ')"';
       if (b[4] === 'link') return '<a class="simples-btn"' + st + ' href="' + esc(b[5]) + '"' + (b[5].indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') + '>' + miolo + '</a>';
       return '<button type="button" class="simples-btn"' + st + (b[4] === 'go' ? ' data-go="' : ' data-open="') + b[5] + '"' + (b[5] === 'compartilhar' ? ' data-sh-pg="0"' : '') + '>' + miolo + '</button>';
