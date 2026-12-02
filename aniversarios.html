@@ -54,12 +54,12 @@ input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid
 <p class="v" style="font-size:12px">Os dados ficam salvos só neste navegador. Faça o backup na aba Controle do painel.</p>
 </div><script>
 var CFG={id:'aniv',tel:'tel',nota:'obs',
-campos:[{k:'nome',n:'Nome'},{k:'tel',n:'Telefone (WhatsApp)',t:'tel'},{k:'nasc',n:'Data de nascimento',t:'data'},
+campos:[{k:'nome',n:'Nome'},{k:'tel',n:'Telefone (WhatsApp)',t:'tel'},{k:'nasc',n:'Aniversário (dia/mês)',t:'dm',ph:'ex: 15/03'},
 {k:'rel',n:'Relação',t:'sel',filtro:1,o:['Família','Membro da igreja','Amigo','Cliente','Outro']},{k:'obs',n:'Observação',t:'area'}],
 ordem:function(o){var d=prox(o);return d==null?9e6:d},
 info:function(o){var d=prox(o),n=anos(o),t=null;if(d!=null)t=d==0?['🎂 HOJE!','h']:d<=7?['Em '+d+' d','a']:['Em '+d+' d','o'];
- return{linha:[o.rel,o.nasc?br(o.nasc).slice(0,5)+(n!=null?' · fará '+n+' anos':''):''].filter(Boolean),tag:t}},
-msg:function(o){return 'Parabéns, '+o.nome.split(' ')[0]+'! Que Deus abençoe grandemente a sua vida neste dia. Feliz aniversário! 🎂'},
+ return{linha:[o.rel,o.nasc?'🎂 '+br(o.nasc).slice(0,5)+(n!=null&&!/^0000/.test(o.nasc)?' · fará '+n+' anos':''):'sem data ainda'].filter(Boolean),tag:t}},
+msg:function(o){return 'Parabéns, '+o.nome.split(' ')[0]+'! Que Deus abençoe grandemente a sua vida neste dia. Feliz aniversário! 🎂\n\nPr. Sérgio Costa — OBPC Jd. São Fernando'},
 kpis:function(D){var m=D.filter(function(o){var d=prox(o);return d!=null&&d<=30}).length,h=D.filter(function(o){return prox(o)==0}).length;return[['Cadastrados',D.length],['Hoje',h],['Nos próximos 30 dias',m]]}};
 
 function venc(s){var d=dd(s);return d?Math.round((d-hoje())/864e5):null}
@@ -80,7 +80,7 @@ document.getElementById('cp').innerHTML=CFG.campos.map(function(f){
  var h='<div class="'+(f.t=='area'?'l':'')+'"><label for="'+ID(f)+'">'+E(f.n)+'</label>';
  if(f.t=='sel')h+='<select id="'+ID(f)+'">'+f.o.map(function(o){return'<option>'+E(o)+'</option>'}).join('')+'</select>';
  else if(f.t=='area')h+='<textarea id="'+ID(f)+'"></textarea>';
- else h+='<input id="'+ID(f)+'" type="'+(f.t=='tel'?'tel':f.t=='data'?'date':f.t=='num'?'text':'text')+'"'+(f.t=='num'?' inputmode="decimal"':'')+(f.ph?' placeholder="'+E(f.ph)+'"':'')+'>';
+ else h+='<input id="'+ID(f)+'" type="'+(f.t=='tel'?'tel':f.t=='data'?'date':f.t=='num'?'text':'text')+'"'+(f.t=='num'?' inputmode="decimal"':f.t=='dm'?' inputmode="numeric" maxlength="5"':'')+(f.ph?' placeholder="'+E(f.ph)+'"':'')+'>';
  return h+'</div>'}).join('');
 var fs=CFG.campos.filter(function(f){return f.t=='sel'&&f.filtro})[0];
 if(fs)document.getElementById('fw').innerHTML='<label>'+E(fs.n)+'</label><select id="fl"><option value="">Todos</option>'+fs.o.map(function(o){return'<option>'+E(o)+'</option>'}).join('')+'</select>';
@@ -89,6 +89,10 @@ lim();
 document.getElementById('sv').onclick=function(){
  var o={};CFG.campos.forEach(function(f){o[f.k]=document.getElementById(ID(f)).value.trim()});
  if(!o[CFG.campos[0].k]){alert('Preencha: '+CFG.campos[0].n);return}
+ CFG.campos.forEach(function(f){if(f.t!='dm'||!o[f.k])return;var m=o[f.k].match(/^(\d{1,2})\D+(\d{1,2})/);
+  if(!m||+m[1]<1||+m[1]>31||+m[2]<1||+m[2]>12){alert('Escreva o aniversário assim: dia/mês (ex: 15/03)');o.erro=1;return}
+  o[f.k]='0000-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2)});if(o.erro)return;
+ if(ed!=null&&D[ed].nasc&&o.nasc&&D[ed].nasc.slice(5)===o.nasc.slice(5))o.nasc=D[ed].nasc;
  if(ed==null){o.id=Date.now();D.unshift(o)}else{o.id=D[ed].id;D[ed]=o}
  gr();lim();pinta()};
 document.getElementById('cn').onclick=lim;
@@ -106,12 +110,12 @@ function pinta(){
   +'<div class="ac">'+(w?'<a class="b p" target="_blank" rel="noopener" href="'+w+(CFG.msg?'?text='+encodeURIComponent(CFG.msg(o)):'')+'">WhatsApp</a>':'')
   +(CFG.fim?'<button class="b s p" onclick="fim('+x.i+')">'+E(CFG.fim.n)+'</button>':'')
   +'<button class="b s p" onclick="edi('+x.i+')">Editar</button><button class="b s p" onclick="exc('+x.i+')">Excluir</button></div></div>'}).join(''):'<p class="v">Nada cadastrado ainda.</p>'}
-function edi(i){ed=i;CFG.campos.forEach(function(f){document.getElementById(ID(f)).value=D[i][f.k]||''});document.getElementById('cn').hidden=false;document.getElementById('sv').textContent='Salvar alteração';scrollTo(0,0)}
+function edi(i){ed=i;CFG.campos.forEach(function(f){var v=D[i][f.k]||'';if(f.t=='dm'&&v)v=br(v).slice(0,5);document.getElementById(ID(f)).value=v});document.getElementById('cn').hidden=false;document.getElementById('sv').textContent='Salvar alteração';scrollTo(0,0)}
 function exc(i){if(confirm('Excluir "'+D[i][CFG.campos[0].k]+'"?')){D.splice(i,1);gr();pinta()}}
 function fim(i){D[i][CFG.fim.k]=CFG.fim.v;gr();pinta()}
 document.getElementById('q').oninput=pinta;if(fs)document.getElementById('fl').onchange=pinta;
 document.getElementById('csv').onclick=function(){
- var c=CFG.campos.map(function(f){return f.n}),t=[c].concat(D.map(function(o){return CFG.campos.map(function(f){return o[f.k]||''})}));
+ var c=CFG.campos.map(function(f){return f.n}),t=[c].concat(D.map(function(o){return CFG.campos.map(function(f){var v=o[f.k]||'';return f.t=='dm'&&v?br(v).slice(0,5):v})}));
  var s='\ufeff'+t.map(function(r){return r.map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=CFG.id+'.csv';a.click()};
 /* IMPORTAR POR LINK (dez/2026): aniversarios.html#imp=<lista> junta os nomes na lista deste navegador.
