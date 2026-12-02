@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marketplace FCosta</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f1f5fa;--c:#ffffff;--tx:#0d1b2e;--m:#4f5d75;--l:#d3dce8;--az:#1d6fb8;--ok:#0a7d3b;--okbg:#e5f6ec;--am:#9a5b00;--ambg:#fff4dd;--fb:#1877f2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--c:#131d30;--tx:#eef3ff;--m:#a4b0c8;--l:#2a3854;--az:#5aa8ec;--ok:#4ade80;--okbg:#10291b;--am:#fbbf24;--ambg:#2b2110}}
+:root[data-theme="dark"]{--bg:#0b1220;--c:#131d30;--tx:#eef3ff;--m:#a4b0c8;--l:#2a3854;--az:#5aa8ec;--ok:#4ade80;--okbg:#10291b;--am:#fbbf24;--ambg:#2b2110}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:calc(30px + env(safe-area-inset-bottom,0))}
+header{background:#1E3A5F;color:#fff;padding:calc(12px + env(safe-area-inset-top,0)) 16px 12px}
+header .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1}
+header a{color:#fff;font-size:15px;white-space:nowrap}
+main{max-width:640px;margin:0 auto;padding:12px 16px}
+#st{font-size:15px;color:var(--m);margin:4px 0 10px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:19px;margin:0 0 10px}
+p{margin:0 0 10px}
+.mut{color:var(--m);font-size:15px}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:64px;padding:12px 16px;border-radius:14px;border:1px solid var(--l);background:var(--c);color:var(--tx);font:700 19px system-ui,sans-serif;text-decoration:none;cursor:pointer;text-align:center}
+.btn small{display:block;font-weight:400;font-size:14px;opacity:.9}
+.btn.fb{background:var(--fb);border-color:var(--fb);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.feito{background:var(--okbg);border-color:var(--ok);color:var(--tx)}
+.passo{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.passo .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--az);color:#fff;display:grid;place-items:center;font-weight:800}
+.passo>div{flex:1;min-width:0}
+input{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid var(--l);border-radius:12px;background:var(--bg);color:var(--tx)}
+.imv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--c);border:1px solid var(--l);border-radius:14px;padding:10px;margin-bottom:8px;cursor:pointer;color:var(--tx);font:inherit}
+.imv img,.imv .ph{width:84px;height:64px;object-fit:cover;border-radius:10px;flex:none;background:var(--l)}
+.imv b{display:block;font-size:17px}
+.imv span{font-size:15px;color:var(--m)}
+.imv em{font-style:normal;font-size:13px;color:var(--ok);font-weight:700}
+.esc{display:flex;gap:12px;align-items:center}
+.esc img{width:96px;height:72px;object-fit:cover;border-radius:10px;flex:none}
+.esc b{display:block}
+.ficha{display:grid;gap:8px}
+.ficha button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--l);border-radius:12px;background:var(--bg);color:var(--tx);font:inherit;font-size:17px;cursor:pointer;text-align:left}
+.ficha button span{color:var(--m);font-size:15px}
+.ficha button b{overflow-wrap:anywhere;text-align:right}
+.ficha button.cp{border-color:var(--ok);background:var(--okbg)}
+.aviso{border-radius:12px;padding:12px 14px;background:var(--ambg);border:1px solid var(--am);font-size:16px;margin-bottom:14px}
+.dica{border-radius:12px;padding:12px 14px;background:var(--okbg);border:1px solid var(--ok);font-size:16px;margin-bottom:14px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+ol{padding-left:22px;margin:6px 0}
+li{margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:#0d1b2e;color:#fff;padding:12px 18px;border-radius:12px;font:700 16px system-ui,sans-serif;z-index:50;display:none;max-width:90vw;text-align:center}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+#cpy{position:fixed;left:-9999px;top:0;opacity:0}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>🛒 Divulgar no Marketplace</h1><a href="index.html">← Central</a></div></header>
+<main>
+<div id="st">🔄 Buscando imóveis…</div>
+<div id="app"></div>
+</main>
+<textarea id="cpy" aria-hidden="true" tabindex="-1"></textarea>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){"use strict";
+/* Mesmo banco de imóveis do site e do Publicador (Firebase, nó fcosta_imoveis). Só lê. */
+var DB="https://fcosta2026-847c3-default-rtdb.firebaseio.com",SITE="https://fcostacorretor.com",KIM="pub2_imoveis",KMK="mkt_fcosta";
+var MKT="https://www.facebook.com/marketplace/create/rental";
+var CFG={nome:"Sérgio Costa",creci:"CRECI-SP 294791-F",whats:"11993509109"};
+try{var o=JSON.parse(localStorage.getItem("pub2_fcosta")||"null");if(o&&o.cfg){["nome","creci","whats"].forEach(function(k){if(o.cfg[k])CFG[k]=o.cfg[k]})}}catch(e){}
+var IM=[],cur=null,busca="",FEITO={},CARREGOU=false;
+try{FEITO=JSON.parse(localStorage.getItem(KMK)||"{}")||{}}catch(e){FEITO={}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var tt;function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},2800)}
+/* Copia na hora (sem esperar), para o Facebook poder abrir logo em seguida. */
+function copiar(txt){try{var a=$("cpy");a.value=txt;a.focus();a.select();a.setSelectionRange(0,txt.length);document.execCommand("copy");a.blur()}catch(e){}
+ try{if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).catch(function(){})}catch(e){}}
+
+/* ===== Imóveis ===== */
+function arr(v){return Array.isArray(v)?v:Object.keys(v||{}).map(function(k){return v[k]})}
+function achaFotos(d){var out=[];function add(u){if(typeof u==="string"&&/^https?:\/\/\S+$/.test(u)&&!/\.(mp4|mov|webm|pdf)(\?|$)/i.test(u)&&!/supabase\.co\//i.test(u)&&out.indexOf(u)<0)out.push(u)}
+ add(d.fotoDestaque);arr(d.fotos).forEach(function(f){if(typeof f==="string")add(f);else if(f&&typeof f==="object")add(f.url||f.src)});["foto","imagem","capa"].forEach(function(k){add(d[k])});return out}
+function cloud(u,w){return(u&&u.indexOf("res.cloudinary.com")>-1&&u.indexOf("/upload/")>-1)?u.replace("/upload/","/upload/f_jpg,q_auto,w_"+w+"/"):u}
+function norm(id,d){return{id:id,codigo:d.codigo||"",titulo:d.titulo||"Imóvel",status:d.status||"venda",tipo:d.tipo||"",preco:d.preco||"",area:d.area||"",
+ terreno:d.areaTotal||d.area_total||d.areaTerreno||d.area_terreno||d.terreno||"",construida:d.areaConstruida||d.area_construida||d.construida||d.areaUtil||"",
+ quartos:+d.quartos||0,banheiros:+d.banheiros||0,vagas:+d.vagas||0,bairro:d.bairro||"",cidade:d.cidade||"",endereco:d.endereco||d.rua||"",descricao:String(d.descricao||"").trim(),fotos:achaFotos(d),destaque:!!d.destaque,atualizado:d.atualizado||""}}
+function carregar(){fetch(DB+"/fcosta_imoveis.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){
+  var l=Object.keys(d||{}).filter(function(k){var x=d[k];return x&&typeof x==="object"&&x.publicado!==false&&x._del!==true&&x._excluido!==true&&x.status!=="panfleto"&&x.status!=="vendido"}).map(function(k){return norm(k,d[k])});
+  l.sort(function(a,b){return(b.destaque-a.destaque)||String(b.atualizado).localeCompare(String(a.atualizado))});
+  IM=l;$("st").textContent="✅ "+l.length+(l.length===1?" imóvel":" imóveis")+" do site";pronto()
+ }).catch(function(){var c=null;try{c=JSON.parse(localStorage.getItem(KIM)||"null")}catch(e){}
+  if(c&&c.l&&c.l.length){IM=c.l.map(function(i){i.endereco=i.endereco||"";return i});$("st").textContent="⚠️ Sem internet agora. Usando a lista salva."}
+  else $("st").textContent="⚠️ Não consegui buscar os imóveis. Confira a internet e abra de novo.";pronto()})}
+function pronto(){CARREGOU=true;var q=new URLSearchParams(location.search).get("id");if(q&&!cur){cur=IM.filter(function(i){return i.id===q||i.codigo===q})[0]||null}render()}
+
+/* ===== Dados no formato do Marketplace ===== */
+function money(p){if(p===""||p==null)return"";if(typeof p==="number")return p.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});p=String(p).trim();return/^R\$/.test(p)?p:"R$ "+p}
+function numero(p){if(typeof p==="number")return String(Math.round(p));var s=String(p||"").replace(/[^\d,]/g,"").split(",")[0];return s.replace(/^0+(?=\d)/,"")}
+function m2(a){var s=String(a==null?"":a).replace(/[^\d,\.]/g,"").replace(/\.(?=\d{3}\b)/g,"").split(",")[0].split(".")[0];return s}
+function areaTxt(a){a=String(a==null?"":a).trim();return a?a+(/m/i.test(a)?"":" m²"):""}
+function onde(i){return[i.bairro,i.cidade].filter(Boolean).join(", ")}
+function fone(){var d=String(CFG.whats||"").replace(/\D/g,"").replace(/^55/,"");return d.length===11?"("+d.slice(0,2)+") "+d.slice(2,7)+"-"+d.slice(7):d}
+function q(v,s,pl){v=+v||0;return v?v+" "+(v>1?pl:s):""}
+/* Texto do anúncio. Sem link de site: o Marketplace costuma esconder anúncios com link. */
+function textoMkt(i){var pr=money(i.preco),al=i.status==="aluguel";
+ var d=i.descricao.replace(/\r/g,"").replace(/\n{3,}/g,"\n\n").trim();if(d.length>1800)d=d.slice(0,1800).replace(/\s\S*$/,"")+"…";
+ var linhas=[
+  (al?"🔑 PARA ALUGAR":i.status==="lancamento"?"🚀 LANÇAMENTO":"🏡 À VENDA")+" | "+i.titulo,
+  onde(i)&&"📍 "+onde(i),
+  pr&&"💰 "+pr+(al?"/mês":""),
+  [q(i.quartos,"dormitório","dormitórios"),q(i.banheiros,"banheiro","banheiros"),q(i.vagas,"vaga","vagas")].filter(Boolean).join(" | "),
+  [areaTxt(i.terreno)&&areaTxt(i.terreno)+" de terreno",areaTxt(i.construida||i.area)&&areaTxt(i.construida||i.area)+" construídos"].filter(Boolean).join(" | "),
+  "",d,"",
+  "📲 Chame no WhatsApp: "+fone()+" (mando mais fotos e vídeo)",
+  CFG.nome+" | "+CFG.creci+(i.codigo?" | Cód. "+i.codigo:"")];
+ return linhas.filter(function(x){return x!==false&&x!=null&&x!==0}).join("\n").replace(/\n{3,}/g,"\n\n").trim()}
+function ficha(i){var al=i.status==="aluguel",a=m2(i.construida||i.area||i.terreno);
+ return[["Venda ou aluguel",al?"Aluguel":"Venda"],["Tipo de imóvel",i.tipo],["Quartos",i.quartos||""],["Banheiros",i.banheiros||""],["Preço",numero(i.preco)],["Endereço",[i.endereco,onde(i)].filter(Boolean).join(", ")],["Metros quadrados",a]].filter(function(x){return x[1]!==""&&x[1]!=null})}
+function quando(ts){var d=Math.floor((Date.now()-ts)/864e5);return d<1?"hoje":d===1?"ontem":"há "+d+" dias"}
+function marca(){FEITO[cur.id]=Date.now();try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}
+ try{var k="pub2_mural|"+new Date().toDateString()+"|"+cur.id+"|Marketplace";if(!localStorage.getItem(k)){localStorage.setItem(k,1);
+  fetch(DB+"/fcosta_publicacoes.json",{method:"POST",body:JSON.stringify({imovelId:cur.id,codigo:cur.codigo,titulo:cur.titulo,capa:cur.fotos[0]||"",canal:"Marketplace",ferramenta:"marketplace",criado:new Date().toISOString()})}).catch(function(){})}}catch(e){}}
+
+/* ===== Fotos: salva no celular para escolher no Facebook ===== */
+function salvarFotos(){var i=cur,l=i.fotos.slice(0,10);if(!l.length){toast("Este imóvel não tem fotos");return}
+ toast("Salvando "+l.length+" foto(s)… aguarde");
+ l.forEach(function(u,n){setTimeout(function(){fetch(cloud(u,1600)).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(i.codigo||"imovel")+"-"+(n+1)+".jpg";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000)}).catch(function(){window.open(u,"_blank")})},n*600)});
+ var b=$("bfotos");if(b){b.classList.add("feito");b.innerHTML="✅ Fotos salvas<small>Estão na Galeria (pasta Downloads)</small>"}}
+
+/* ===== Telas ===== */
+function lista(){var t=busca.toLowerCase(),l=IM.filter(function(i){return!t||(i.titulo+" "+i.codigo+" "+i.bairro+" "+i.cidade).toLowerCase().indexOf(t)>-1});
+ return l.map(function(i){var f=i.fotos[0],fz=FEITO[i.id];return'<button class="imv" data-im="'+esc(i.id)+'">'+(f?'<img loading="lazy" src="'+esc(cloud(f,200))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc([i.codigo,onde(i)].filter(Boolean).join(" · "))+'<br>'+esc(money(i.preco))+'</span>'+(fz?'<br><em>🛒 no Marketplace '+quando(fz)+'</em>':'')+'</div></button>'}).join("")||'<p class="mut">'+(CARREGOU?'Nenhum imóvel encontrado.':'⏳ Carregando os imóveis…')+'</p>'}
+function render(){var h="";
+ if(!cur){
+  h+='<div class="card"><h2>Qual imóvel vai anunciar?</h2><input id="bus" type="search" placeholder="🔎 Procurar (nome, código, bairro)" value="'+esc(busca)+'" aria-label="Procurar imóvel"></div><div id="lis">'+lista()+'</div>';
+  $("app").innerHTML=h;var b=$("bus");if(b)b.oninput=function(){busca=this.value;$("lis").innerHTML=lista()};return}
+ var i=cur,f=i.fotos[0],fz=FEITO[i.id],nf=Math.min(10,i.fotos.length);
+ h+='<div class="card esc">'+(f?'<img src="'+esc(cloud(f,300))+'" alt="">':'')+'<div><b>'+esc(i.titulo)+'</b><span class="mut">'+esc([i.codigo,onde(i),money(i.preco)].filter(Boolean).join(" · "))+'</span><br><a href="#" data-a="trocar">Trocar imóvel</a></div></div>';
+ if(fz){var dias=Math.floor((Date.now()-fz)/864e5);h+=dias>=7?'<div class="aviso">⏰ Você anunciou este imóvel '+quando(fz)+'. <b>Hora de renovar:</b> no Facebook, abra <b>Marketplace › Seus anúncios</b> e toque em <b>Renovar</b>. Se não aparecer Renovar, anuncie de novo por aqui.</div>':'<div class="dica">✅ Você já anunciou este imóvel '+quando(fz)+'. Pode renovar depois de 7 dias.</div>'}
+ h+='<div class="card">'
+  +'<div class="passo"><span class="n">1</span><div><button class="btn ok" id="bfotos" data-a="fotos">📷 Salvar as fotos ('+nf+')<small>Ficam na Galeria do celular</small></button></div></div>'
+  +'<div class="passo"><span class="n">2</span><div><button class="btn fb" data-a="ir">📋 Copiar o texto e abrir o Marketplace<small>Já abre a tela de criar anúncio de imóvel</small></button></div></div>'
+  +'<div class="passo"><span class="n">3</span><div><p><b>No Facebook:</b></p><ol><li>Toque em <b>Adicionar fotos</b> e escolha as fotos que você salvou.</li><li>Na <b>Descrição</b>, segure o dedo e toque em <b>Colar</b>.</li><li>Os outros campos estão aqui embaixo. <b>Toque no que precisar para copiar</b>.</li><li>Toque em <b>Avançar</b> e <b>Publicar</b>. Pronto!</li></ol></div></div>'
+  +'</div>';
+ h+='<div class="card"><h2>📝 Campos do anúncio</h2><p class="mut">Toque para copiar e cole no campo com o mesmo nome no Facebook.</p><div class="ficha">'
+  +ficha(i).map(function(x,n){return'<button data-fi="'+n+'"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></button>'}).join("")
+  +'<button data-a="desc"><span>Descrição</span><b>copiar de novo</b></button></div></div>';
+ h+='<details class="card"><summary>👀 Ver o texto do anúncio</summary><p class="mut" style="white-space:pre-wrap;margin-top:8px">'+esc(textoMkt(i))+'</p></details>';
+ h+='<details class="card"><summary>💡 Dicas para vender mais no Marketplace</summary><ul><li>Use <b>a melhor foto primeiro</b> (fachada ou sala), deitada (horizontal).</li><li>Coloque o <b>preço certo</b>: anúncio sem preço aparece menos.</li><li><b>Renove a cada 7 dias</b>. O anúncio volta para o topo.</li><li><b>Responda rápido</b> as mensagens. O Facebook mostra mais quem responde rápido.</li><li>Não coloque link de site no texto. O Marketplace pode esconder o anúncio.</li></ul></details>';
+ h+='<button class="btn" data-a="trocar">🏠 Anunciar outro imóvel</button>';
+ $("app").innerHTML=h}
+document.addEventListener("click",function(e){var t=e.target.closest("[data-im],[data-a],[data-fi]");if(!t)return;
+ if(t.dataset.im){cur=IM.filter(function(i){return i.id===t.dataset.im})[0]||null;render();window.scrollTo(0,0);return}
+ if(t.dataset.fi!=null){var x=ficha(cur)[+t.dataset.fi];copiar(String(x[1]));document.querySelectorAll(".ficha .cp").forEach(function(b){b.classList.remove("cp")});t.classList.add("cp");toast(x[0]+" copiado. Agora cole no Facebook.");return}
+ var a=t.dataset.a;e.preventDefault();
+ if(a==="trocar"){cur=null;render();window.scrollTo(0,0)}
+ else if(a==="fotos")salvarFotos();
+ else if(a==="desc"){copiar(textoMkt(cur));toast("Descrição copiada")}
+ else if(a==="ir"){copiar(textoMkt(cur));marca();toast("Texto copiado! Abrindo o Marketplace…");window.open(MKT,"_blank","noopener");setTimeout(render,800)}});
+render();carregar();
+})();
+</script>
+</body>
+</html>
