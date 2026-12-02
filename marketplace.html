@@ -74,6 +74,9 @@ li{margin-bottom:6px}
 var DB="https://fcosta2026-847c3-default-rtdb.firebaseio.com",SITE="https://fcostacorretor.com",KIM="pub2_imoveis",KMK="mkt_fcosta";
 /* O app do Facebook não abre direto a tela de criar anúncio (cai numa busca vazia). Abrimos o Marketplace e ele toca em Vender. */
 var MKT="https://www.facebook.com/marketplace/";
+/* No Android, o app do Facebook "rouba" o link e cai numa busca vazia. Por isso abrimos o formulário no Chrome. */
+var FORM="https://www.facebook.com/marketplace/create/rental",ANDROID=/Android/i.test(navigator.userAgent);
+function abrirForm(){if(ANDROID){location.href="intent://www.facebook.com/marketplace/create/rental#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(FORM)+";end"}else window.open(FORM,"_blank","noopener")}
 var CFG={nome:"Sérgio Costa",creci:"CRECI-SP 294791-F",whats:"11993509109"};
 try{var o=JSON.parse(localStorage.getItem("pub2_fcosta")||"null");if(o&&o.cfg){["nome","creci","whats"].forEach(function(k){if(o.cfg[k])CFG[k]=o.cfg[k]})}}catch(e){}
 var IM=[],cur=null,busca="",FEITO={},CARREGOU=false;
@@ -149,8 +152,8 @@ function render(){var h="";
  h+='<div class="card">'
   +'<div class="passo"><span class="n">1</span><div><button class="btn ok" id="bfotos" data-a="fotos">📷 Salvar as fotos</button></div></div>'
   +'<div class="passo"><span class="n">2</span><div><button class="btn ok" id="btexto" data-a="desc">📋 Copiar o texto</button></div></div>'
-  +'<div class="passo"><span class="n">3</span><div><button class="btn fb" data-a="ir">🛒 Abrir o Facebook</button></div></div>'
-  +'<div class="passo"><span class="n">4</span><div class="fb4"><p><b>No Facebook, faça assim:</b></p><ol><li>Lá em cima, toque na <b>sua foto redondinha</b> (ao lado da lupa 🔍).</li><li>Toque em <b>Criar anúncio</b> (ou <b>+ Vender</b>).</li><li>Escolha <b>Imóvel à venda ou para alugar</b>.</li><li>Toque em <b>Adicionar fotos</b> e escolha as fotos que você salvou no passo 1.</li><li>Desça até o campo <b>Descrição</b>. Segure o dedo dentro dele e toque em <b>Colar</b>.</li><li>Preencha o resto (preço, quartos…). Se precisar, copie no quadro aqui embaixo.</li><li>Toque em <b>Avançar</b> e depois em <b>Publicar</b>.</li></ol><p class="mut">Não achou a sua foto? Toque nos <b>três pontinhos ⋯</b> do lado da lupa e procure <b>Vender</b> ou <b>Criar anúncio</b>.</p></div></div>'
+  +'<div class="passo"><span class="n">3</span><div><button class="btn fb" data-a="ir">🛒 Abrir o anúncio do Marketplace</button><p class="mut" style="margin-top:6px">Abre no navegador <b>Chrome</b>, já na tela de criar o anúncio de imóvel. Se pedir, entre no Facebook (só da 1ª vez).</p></div></div>'
+  +'<div class="passo"><span class="n">4</span><div class="fb4"><p><b>Na tela que abriu:</b></p><ol><li>Toque em <b>Adicionar fotos</b> e escolha as fotos que você salvou.</li><li>No campo <b>Descrição</b>: segure o dedo e toque em <b>Colar</b>.</li><li>Preencha preço, quartos… (o quadro aqui embaixo copia para você).</li><li>Toque em <b>Avançar</b> e depois em <b>Publicar</b>.</li></ol><details><summary>Prefere usar o app do Facebook? Toque aqui</summary><ol><li>Toque no botão abaixo. Abre o Marketplace no app.</li><li>Lá em cima, toque na <b>sua foto redondinha</b>, ao lado da lupa:</li></ol><svg viewBox="0 0 320 70" role="img" aria-label="Topo do Marketplace: a sua foto fica ao lado da lupa" style="width:100%;max-width:340px;display:block;margin:6px 0 10px;border:1px solid var(--l);border-radius:12px;background:#fff"><text x="14" y="42" font-size="20" font-weight="700" fill="#111" font-family="system-ui,sans-serif">Marketplace</text><circle cx="196" cy="35" r="15" fill="#c9d3e0" stroke="#e11d48" stroke-width="4"/><text x="196" y="41" font-size="16" text-anchor="middle">👤</text><circle cx="240" cy="33" r="9" fill="none" stroke="#111" stroke-width="3"/><line x1="247" y1="40" x2="254" y2="47" stroke="#111" stroke-width="3"/><circle cx="290" cy="35" r="14" fill="none" stroke="#111" stroke-width="2.5"/><text x="290" y="40" font-size="16" text-anchor="middle" fill="#111">⋯</text><text x="196" y="67" font-size="11" text-anchor="middle" fill="#e11d48" font-weight="700" font-family="system-ui,sans-serif">TOQUE AQUI</text></svg><ol start="3"><li>Toque em <b>Criar anúncio</b> (ou <b>+ Vender</b>) › <b>Imóvel à venda ou para alugar</b>.</li><li>Depois é igual: fotos, Descrição › Colar, Publicar.</li></ol><button class="btn" data-a="app">📱 Abrir no app do Facebook</button></details></div></div>'
   +'<div class="passo"><span class="n">5</span><div class="fb4"><p><b>Mostrar para os seus amigos:</b></p><p>Abra o anúncio que você publicou e toque em:</p><p class="seq">Compartilhar › Compartilhar agora (Público)</p><p>Assim ele aparece no Feed do seu perfil para os seus amigos. Se pedir texto, segure o dedo › <b>Colar</b>.</p><p class="mut">O anúncio fica em: Marketplace › <b>Seu perfil</b> (ou Você) › <b>Seus anúncios</b>.</p></div></div>'
   +'</div>';
  h+='<details class="card"><summary>O Facebook pediu preço, quartos ou endereço? Toque aqui</summary><p class="mut" style="margin-top:8px">Toque no que precisar. Ele copia. Depois cole no Facebook.</p><div class="ficha">'
@@ -165,7 +168,8 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-im],
  if(a==="trocar"){cur=null;render();window.scrollTo(0,0)}
  else if(a==="fotos")salvarFotos();
  else if(a==="desc"){copiar(textoMkt(cur));t.classList.add("feito");t.textContent="✅ Texto copiado";toast("Texto copiado")}
- else if(a==="ir"){marca();window.open(MKT,"_blank","noopener")}});
+ else if(a==="ir"){marca();abrirForm()}
+ else if(a==="app"){marca();window.open(MKT,"_blank","noopener")}});
 render();carregar();
 })();
 </script>
