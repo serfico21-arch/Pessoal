@@ -26,6 +26,13 @@ anterior e volte para ela. Nada se perde: o GitHub guarda todas as versões.
 Cada página `.html` tem, logo no começo, um bloco **AJUDA** explicando o que ela faz,
 onde os dados ficam guardados e como editar.
 
+### Proteção de CPF e RG (LGPD)
+O arquivo `protecao-dados.js` cuida dos CPFs e RGs de clientes guardados no aparelho:
+- **15 dias** depois de preenchido, aparece uma faixa amarela pedindo para salvar o documento em PDF na pasta.
+- **30 dias** depois, o CPF e o RG são apagados sozinhos (o resto do documento fica).
+- Não mexe nos recibos de locação (`recibos.html` e `alugueis.html`) nem no CPF do corretor.
+- Para mudar os prazos, troque `AVISO_DIAS` e `APAGA_DIAS` no começo do arquivo.
+
 ### Onde ficam os dados que eu digito?
 A maioria das ferramentas guarda os dados **no próprio celular/navegador** (não na internet).
 Isso quer dizer:
