@@ -275,6 +275,8 @@ body[data-view=controle]{--ac:var(--cy)}
 .kpi.warn{border-color:color-mix(in srgb,var(--am) 55%,var(--line))}
 .alertas{display:flex;flex-direction:column;gap:8px;margin:16px 0 0}
 .aniv-hoje{display:flex;align-items:center;gap:14px;margin:12px 0;padding:16px 18px;border-radius:16px;background:#d32f2f;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(211,47,47,.35);animation:aniv-pisca 1.2s ease-in-out 5}
+.mkt-renovar{display:flex;align-items:center;gap:14px;margin:12px 0;padding:14px 18px;border-radius:16px;background:#e65100;color:#fff!important;text-decoration:none;box-shadow:0 4px 14px rgba(230,81,0,.3)}
+.mkt-renovar>span:first-child{font-size:30px}.mkt-renovar b{display:block;font:800 18px 'Sora',sans-serif;color:#fff}.mkt-renovar small{display:block;font-size:16px;color:#fff;font-weight:600}.mkt-renovar em{font-size:13px;color:#ffe9d6}
 .aniv-hoje>span:first-child{font-size:34px}.aniv-hoje b{display:block;font:800 20px 'Sora',sans-serif;color:#fff}.aniv-hoje small{display:block;font-size:17px;color:#fff;font-weight:600}.aniv-hoje em{font-size:13px;color:#ffe0e0}
 @keyframes aniv-pisca{50%{opacity:.65}}
 .alerta{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border-radius:14px;text-align:left;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c) 9%,var(--card));cursor:pointer}
@@ -1380,6 +1382,18 @@ var FERRAMENTAS = [
     return '<a class="aniv-hoje" href="aniversarios.html"><span>🎂</span><span><b>HOJE É ANIVERSÁRIO!</b><small>' +
       esc(hj.map(function (o) { return o.nome; }).join(', ')) + '</small><em>Toque para dar os parabéns</em></span></a>';
   }
+  /* ═══ AVISO DE RENOVAR NO MARKETPLACE (dez/2026): lê o que a página marketplace.html guardou (mkt_fcosta = data da última
+     postagem/renovação de cada imóvel; mkt_nomes = nome). Com 7 dias ou mais, mostra uma faixa laranja no Início e nas abas. ═══ */
+  function mktRenovarHtml() {
+    var f = {}, n = {};
+    try { f = JSON.parse(localStorage.getItem('mkt_fcosta') || '{}') || {}; n = JSON.parse(localStorage.getItem('mkt_nomes') || '{}') || {}; } catch (e) { return ''; }
+    var ids = Object.keys(f).filter(function (k) { return typeof f[k] === 'number' && Date.now() - f[k] >= 7 * 864e5; });
+    if (!ids.length) return '';
+    var nomes = ids.map(function (k) { return n[k]; }).filter(Boolean);
+    return '<a class="mkt-renovar" href="marketplace.html"><span>🔁</span><span><b>HORA DE RENOVAR NO MARKETPLACE</b><small>' +
+      (nomes.length ? esc(nomes.slice(0, 3).join(', ')) + (ids.length > 3 ? ' e mais ' + (ids.length - 3) : '') : ids.length + (ids.length === 1 ? ' imóvel' : ' imóveis')) +
+      '</small><em>Toque para renovar</em></span></a>';
+  }
   function htmlInicio() {
     var itens = ligar(todosItens());
     var d = new Date(), h = d.getHours();
@@ -1405,7 +1419,7 @@ var FERRAMENTAS = [
       ['ti-book-2', 'Pastor', 'Sermões, Bíblia e igreja', '--pk', 'go', 'pastor'],
       ['ti-search', 'Procurar', 'Achar qualquer ferramenta', '--sl', 'open', 'busca']
     ];
-    var topo = html + anivHojeHtml() + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
+    var topo = html + anivHojeHtml() + mktRenovarHtml() + '<h2 class="sec simples-tit">O que você quer fazer?</h2><div class="simples">' + PRINCIPAIS.map(function (b) {
       var miolo = '<i class="ti ' + b[0] + '"></i><b>' + esc(b[1]) + '</b><small>' + esc(b[2]) + '</small>', st = ' style="--c:var(' + b[3] + ')"';
       if (b[4] === 'link') return '<a class="simples-btn"' + st + ' href="' + esc(b[5]) + '"' + (b[5].indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '') + '>' + miolo + '</a>';
       return '<button type="button" class="simples-btn"' + st + (b[4] === 'go' ? ' data-go="' : ' data-open="') + b[5] + '"' + (b[5] === 'compartilhar' ? ' data-sh-pg="0"' : '') + '>' + miolo + '</button>';
@@ -1832,7 +1846,7 @@ var FERRAMENTAS = [
     [].forEach.call(document.querySelectorAll('.dock [data-go]'), function (b) { var on = b.getAttribute('data-go') === (modo === 'redes' ? 'divulgacao' : modo); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (on && window.innerWidth < 900) try { var d = b.parentNode.closest('.dock') || b.parentNode; d.scrollTo({ left: b.offsetLeft - (d.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } catch (e) { } });
     vistaEl.classList.toggle('edmode', !!edicao && !!MUNDOS[modo]);
     /* aviso vermelho de aniversário em TODAS as abas (a Central abre na última aba usada) */
-    vistaEl.innerHTML = (modo === 'inicio' || modo === 'pastor' ? '' : anivHojeHtml()) + (modo === 'inicio' ? htmlInicio() : modo === 'controle' ? htmlControle() : modo === 'favoritos' ? htmlFavoritos() : modo === 'mapa' ? htmlMapa() : modo === 'sumario' ? htmlSumario() : modo === 'redes' ? htmlRedes() : modo === 'paineis' ? htmlPaineis() : htmlMundo(modo));
+    vistaEl.innerHTML = (modo === 'inicio' || modo === 'pastor' ? '' : anivHojeHtml() + mktRenovarHtml()) + (modo === 'inicio' ? htmlInicio() : modo === 'controle' ? htmlControle() : modo === 'favoritos' ? htmlFavoritos() : modo === 'mapa' ? htmlMapa() : modo === 'sumario' ? htmlSumario() : modo === 'redes' ? htmlRedes() : modo === 'paineis' ? htmlPaineis() : htmlMundo(modo));
     if (modo === 'controle' && ctAba === 'sites') setTimeout(function () { ctTestarSites(); }, 60);
   }
   function aplicarModo(m) {

@@ -103,7 +103,7 @@ function carregar(){fetch(DB+"/fcosta_imoveis.json",{cache:"no-store"}).then(fun
  }).catch(function(){var c=null;try{c=JSON.parse(localStorage.getItem(KIM)||"null")}catch(e){}
   if(c&&c.l&&c.l.length){IM=c.l.map(function(i){i.endereco=i.endereco||"";return i});$("st").textContent="⚠️ Sem internet agora. Usando a lista salva."}
   else $("st").textContent="⚠️ Não consegui buscar os imóveis. Confira a internet e abra de novo.";pronto()})}
-function pronto(){CARREGOU=true;var q=new URLSearchParams(location.search).get("id");if(q&&!cur){cur=IM.filter(function(i){return i.id===q||i.codigo===q})[0]||null}render()}
+function pronto(){CARREGOU=true;try{var nm=JSON.parse(localStorage.getItem("mkt_nomes")||"{}")||{};IM.forEach(function(i){if(FEITO[i.id])nm[i.id]=i.titulo});localStorage.setItem("mkt_nomes",JSON.stringify(nm))}catch(e){}var q=new URLSearchParams(location.search).get("id");if(q&&!cur){cur=IM.filter(function(i){return i.id===q||i.codigo===q})[0]||null}render()}
 
 /* ===== Dados no formato do Marketplace ===== */
 function money(p){if(p===""||p==null)return"";if(typeof p==="number")return p.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});p=String(p).trim();return/^R\$/.test(p)?p:"R$ "+p}
@@ -136,6 +136,7 @@ function faltam(i){return Math.max(0,7-Math.floor((Date.now()-FEITO[i.id])/864e5
 function primeira(i){var h=HIST[i.id]||[];for(var k=0;k<h.length;k++)if(h[k].o==="postei")return h[k].t;return FEITO[i.id]}
 function desmarca(){delete FEITO[cur.id];try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}}
 function marca(tipo){FEITO[cur.id]=Date.now();try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}
+ try{var nm=JSON.parse(localStorage.getItem("mkt_nomes")||"{}")||{};nm[cur.id]=cur.titulo;localStorage.setItem("mkt_nomes",JSON.stringify(nm))}catch(e){}
  tipo=tipo||"postei";(HIST[cur.id]=HIST[cur.id]||[]).push({t:Date.now(),o:tipo});try{localStorage.setItem(KMH,JSON.stringify(HIST))}catch(e){}
  try{var k="pub2_mural|"+new Date().toDateString()+"|"+cur.id+"|Marketplace|"+tipo;if(!localStorage.getItem(k)){localStorage.setItem(k,1);
   fetch(DB+"/fcosta_publicacoes.json",{method:"POST",body:JSON.stringify({imovelId:cur.id,codigo:cur.codigo,titulo:cur.titulo,capa:cur.fotos[0]||"",canal:tipo==="renovei"?"Marketplace (renovado)":"Marketplace",ferramenta:"marketplace",criado:new Date().toISOString()})}).catch(function(){})}}catch(e){}}
