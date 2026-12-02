@@ -22,7 +22,7 @@
   var SDK = 'https://www.gstatic.com/firebasejs/9.23.0/';
   var META = '_fc_nuvem_t';            // horários de cada chave neste aparelho
   // chaves que são só deste aparelho (não sobem)
-  var SO_AQUI = /^(_fc_nuvem|firebase:|painel_versao_arquivo|painel_faixa_init|controle-v)/;
+  var SO_AQUI = /^(_fc_nuvem|_fc_nuvem_chave|firebase:|painel_versao_arquivo|painel_faixa_init|controle-v)/;
 
   var LS = window.localStorage;
   if (!LS) return;
@@ -36,7 +36,7 @@
   function cod(k) { return encodeURIComponent(k).replace(/\./g, '%2E'); }
   function dec(k) { try { return decodeURIComponent(k); } catch (e) { return k; } }
 
-  var db = null, uid = null, fila = {}, timer = null, aplicando = false;
+  var db = null, uid = null, fila = {}, timer = null, aplicando = false, precisaSenha = false;
 
   // marca toda mudança feita pelas páginas
   function marcar(k, v) {
@@ -56,30 +56,67 @@
   };
   Storage.prototype.clear = function () {
     if (this === LS) { // nunca limpar a nuvem por causa de um clear(): só limpa o aparelho
-      var meta = LS.getItem(META);
+      var meta = LS.getItem(META), ch = LS.getItem('_fc_nuvem_chave');
       clrOrig.call(this);
       if (meta) setOrig.call(LS, META, meta);
+      if (ch) setOrig.call(LS, '_fc_nuvem_chave', ch);
       return;
     }
     clrOrig.call(this);
   };
 
+  // ---- cadeado: os dados vão TRANCADOS (AES-GCM) com chave feita da sua senha.
+  // Mesmo que alguém leia o banco, só vê letras embaralhadas.
+  var CHAVE = '_fc_nuvem_chave', chave = null;
+  var TE = new TextEncoder(), TD = new TextDecoder();
+  function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  function ub64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function importar(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
+  function derivar(senha, sal) {
+    return crypto.subtle.importKey('raw', TE.encode(senha), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: TE.encode('fcosta-nuvem:' + sal), iterations: 200000, hash: 'SHA-256' }, k, 256);
+    }).then(function (bits) {
+      var u = new Uint8Array(bits);
+      try { setOrig.call(LS, CHAVE, b64(u)); } catch (e) {}
+      return importar(u);
+    });
+  }
+  function carregarChave() { var s = LS.getItem(CHAVE); return s ? importar(ub64(s)) : Promise.resolve(null); }
+  function cifrar(txt) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, chave, TE.encode(txt)).then(function (c) { return b64(iv) + '.' + b64(new Uint8Array(c)); });
+  }
+  function decifrar(s) {
+    var p = String(s).split('.');
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(p[0]) }, chave, ub64(p[1])).then(function (b) { return TD.decode(b); });
+  }
+  // registro na nuvem: {e: texto trancado, t: horário}  ou  {t} = apagado
+  function registro(v, t) {
+    if (v === null || v === undefined) return Promise.resolve({ t: t });
+    return cifrar(v).then(function (e) { return { e: e, t: t }; });
+  }
+  function pronto() { return !!(db && uid && chave); }
+
   function agendar() {
-    if (!db || !uid) return;
+    if (!pronto()) return;
     clearTimeout(timer);
     timer = setTimeout(enviar, 1500);
   }
-  function enviar() {
-    if (!db || !uid) return;
-    var up = {}, n = 0;
-    for (var k in fila) { up['k/' + cod(k)] = fila[k]; n++; }
-    if (!n) return;
-    var copia = fila; fila = {};
-    up['ultimo'] = { t: agora(), aparelho: nomeAparelho() };
+  function subir(itens) { // itens: {chave: {v,t}}
+    var ks = Object.keys(itens);
+    if (!ks.length || !pronto()) return Promise.resolve(false);
     status('Salvando…');
-    db.ref('central_sync/' + uid).update(up).then(function () {
-      status('☁️ Salvo na nuvem');
-    }).catch(function (e) {
+    return Promise.all(ks.map(function (k) { return registro(itens[k].v, itens[k].t); })).then(function (rs) {
+      var up = {};
+      ks.forEach(function (k, i) { up['k/' + cod(k)] = rs[i]; });
+      up['ultimo'] = { t: agora(), aparelho: nomeAparelho() };
+      return db.ref('central_sync/' + uid).update(up);
+    }).then(function () { status('☁️ Salvo na nuvem'); return true; });
+  }
+  function enviar() {
+    if (!pronto()) return;
+    var copia = fila; fila = {};
+    subir(copia).catch(function (e) {
       for (var k in copia) if (!fila[k]) fila[k] = copia[k];
       status('⚠️ Sem nuvem agora (fica salvo no aparelho)');
       console.warn('[nuvem]', e && e.message);
@@ -87,40 +124,50 @@
   }
   function nomeAparelho() { return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'celular' : 'computador'; }
 
-  // junta nuvem + aparelho; vale o mais novo
+  // junta nuvem + aparelho; vale o mais novo. Devolve Promise(true se mudou algo aqui)
+  var corrente = Promise.resolve(), avisouSenha = false;
   function juntar(nuvem) {
-    nuvem = nuvem || {};
-    var m = lerMeta(), mudou = false, up = {};
-    aplicando = true;
-    try {
-      for (var ck in nuvem) {
-        var k = dec(ck), r = nuvem[ck] || {};
-        if (SO_AQUI.test(k)) continue;
-        var tl = m[k] || 0, tn = r.t || 0;
-        if (tn > tl) {
+    corrente = corrente.then(function () { return juntarAgora(nuvem || {}); }, function () { return juntarAgora(nuvem || {}); });
+    return corrente;
+  }
+  function juntarAgora(nuvem) {
+    var m = lerMeta(), cks = Object.keys(nuvem).filter(function (ck) {
+      var k = dec(ck); return !SO_AQUI.test(k) && ((nuvem[ck] || {}).t || 0) > (m[k] || 0);
+    });
+    return Promise.all(cks.map(function (ck) {
+      var r = nuvem[ck] || {};
+      if (!r.e) return Promise.resolve({ apagado: true });
+      return decifrar(r.e).then(function (v) { return { v: v }; }, function () { return { erro: true }; });
+    })).then(function (vals) {
+      var mudou = false, erros = 0;
+      m = lerMeta();
+      aplicando = true;
+      try {
+        cks.forEach(function (ck, i) {
+          var k = dec(ck), r = nuvem[ck] || {}, x = vals[i];
+          if (x.erro) { erros++; return; } // não consegui abrir: não mexe em nada
           var atual = LS.getItem(k);
-          if (r.v === null || r.v === undefined) { if (atual !== null) { remOrig.call(LS, k); mudou = true; } }
-          else if (atual !== r.v) { try { setOrig.call(LS, k, r.v); mudou = true; } catch (e) {} }
-          m[k] = tn;
-        }
-      }
+          if (x.apagado) { if (atual !== null) { remOrig.call(LS, k); mudou = true; } }
+          else if (atual !== x.v) { try { setOrig.call(LS, k, x.v); mudou = true; } catch (e) {} }
+          m[k] = r.t;
+        });
+      } finally { aplicando = false; }
       // o que só existe aqui (ou é mais novo aqui) sobe — inclusive dados antigos sem horário
+      var sobe = {};
       for (var i = 0; i < LS.length; i++) {
         var kk = LS.key(i);
         if (!kk || SO_AQUI.test(kk)) continue;
         var rn = nuvem[cod(kk)];
+        if (rn && rn.e && cks.indexOf(cod(kk)) >= 0) continue; // acabou de vir da nuvem (ou não abriu)
         var tAqui = m[kk] || 1; // dado antigo sem horário: sobe, mas perde para qualquer edição datada
-        if (!rn || tAqui > (rn.t || 0)) { m[kk] = tAqui; up['k/' + cod(kk)] = { v: LS.getItem(kk), t: tAqui }; }
+        if (!rn || tAqui > (rn.t || 0)) { m[kk] = tAqui; sobe[kk] = { v: LS.getItem(kk), t: tAqui }; }
       }
-    } finally { aplicando = false; }
-    gravarMeta(m);
-    var n = Object.keys(up).length;
-    if (n) {
-      up['ultimo'] = { t: agora(), aparelho: nomeAparelho() };
-      db.ref('central_sync/' + uid).update(up).then(function () { status('☁️ Salvo na nuvem'); })
+      gravarMeta(m);
+      if (erros && !avisouSenha) { avisouSenha = true; status('⚠️ Senha mudou? Toque para entrar de novo'); precisaSenha = true; }
+      subir(sobe).then(function (ok) { if (!ok && !erros) status('☁️ Tudo em dia'); })
         .catch(function (e) { status('⚠️ Sem nuvem agora'); console.warn('[nuvem]', e && e.message); });
-    } else status('☁️ Tudo em dia');
-    return mudou;
+      return mudou;
+    });
   }
 
   function recarregarSePuder() {
@@ -160,12 +207,14 @@
     bolha.textContent = '☁️ …';
     bolha.onclick = function () {
       if (recarregarAoTocar) { location.reload(); return; }
-      if (!uid) abrirLogin(); else menuSair();
+      if (!uid || !chave || precisaSenha) abrirLogin(); else menuSair();
     };
     document.body.appendChild(bolha);
   }
   function menuSair() {
     if (confirm('Seus dados estão salvos na nuvem e aparecem no PC e no celular.\n\nQuer SAIR da nuvem neste aparelho?\n(Os dados continuam aqui e na nuvem.)')) {
+      try { remOrig.call(LS, '_fc_nuvem_chave'); } catch (e) {}
+      chave = null;
       firebase.auth().signOut();
     }
   }
@@ -184,8 +233,13 @@
     box.querySelector('.x').onclick = function () { box.remove(); };
     f.onsubmit = function (ev) {
       ev.preventDefault(); er.textContent = 'Entrando…';
-      firebase.auth().signInWithEmailAndPassword(f.e.value.trim(), f.s.value).then(function () {
-        box.remove();
+      var senha = f.s.value;
+      firebase.auth().signInWithEmailAndPassword(f.e.value.trim(), senha).then(function (cred) {
+        er.textContent = 'Preparando o cadeado…';
+        return derivar(senha, cred.user.uid).then(function (k) {
+          chave = k; precisaSenha = false; avisouSenha = false; box.remove();
+          ligar(cred.user.uid);
+        });
       }).catch(function () { er.textContent = 'E-mail ou senha não conferem. Tente de novo.'; });
     };
     setTimeout(function () { f.e.focus(); }, 50);
@@ -195,6 +249,39 @@
     return new Promise(function (ok, erro) {
       var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = erro;
       document.head.appendChild(s);
+    });
+  }
+
+  var ref = null, primeira = true, ligadoUid = null;
+  function desligar() { if (ref) { ref.off(); ref = null; } ligadoUid = null; }
+  function ligar(u) {
+    if (ligadoUid === u && ref) return;
+    desligar();
+    uid = u; ligadoUid = u;
+    status('☁️ Conectando…');
+    ref = db.ref('central_sync/' + uid + '/k');
+    var r0 = ref;
+    ref.once('value').then(function (snap) { return juntar(snap.val()); }).then(function (mudou) {
+      if (r0 !== ref) return;
+      if (mudou && primeira && !sessionStorage.getItem('_fc_nuvem_rl')) {
+        try { sessionStorage.setItem('_fc_nuvem_rl', '1'); } catch (e) {}
+        primeira = false;
+        recarregarSePuder();
+      }
+      primeira = false;
+      enviar();
+      // mudanças vindas do outro aparelho, ao vivo
+      function chegou(s) {
+        var k = dec(s.key), r = s.val() || {};
+        if ((lerMeta()[k] || 0) >= (r.t || 0)) return;
+        var o = {}; o[s.key] = r;
+        juntar(o).then(function (mudou) { if (mudou) recarregarSePuder(); });
+      }
+      ref.on('child_changed', chegou);
+      ref.on('child_added', chegou);
+    }).catch(function (e) {
+      status('⚠️ Nuvem sem permissão');
+      console.warn('[nuvem]', e && e.message);
     });
   }
 
@@ -208,34 +295,12 @@
       var auth = firebase.auth();
       try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
       db = firebase.database();
-      var ref = null, primeira = true;
       auth.onAuthStateChanged(function (u) {
-        if (ref) { ref.off(); ref = null; }
-        uid = u ? u.uid : null;
-        if (!uid) { status('☁️ Entrar na nuvem'); return; }
-        status('☁️ Conectando…');
-        ref = db.ref('central_sync/' + uid + '/k');
-        ref.once('value').then(function (snap) {
-          var mudou = juntar(snap.val());
-          if (mudou && primeira && !sessionStorage.getItem('_fc_nuvem_rl')) {
-            try { sessionStorage.setItem('_fc_nuvem_rl', '1'); } catch (e) {}
-            recarregarSePuder();
-            return;
-          }
-          primeira = false;
-          enviar();
-          // mudanças vindas do outro aparelho, ao vivo
-          ref.on('child_changed', function (s) {
-            var o = {}; o[s.key] = s.val();
-            if (juntar(o)) recarregarSePuder();
-          });
-          ref.on('child_added', function (s) {
-            var k = dec(s.key), r = s.val() || {};
-            if ((lerMeta()[k] || 0) < (r.t || 0)) { var o = {}; o[s.key] = r; if (juntar(o)) recarregarSePuder(); }
-          });
-        }).catch(function (e) {
-          status('⚠️ Nuvem sem permissão');
-          console.warn('[nuvem]', e && e.message);
+        if (!u) { desligar(); uid = null; chave = null; status('☁️ Entrar na nuvem'); return; }
+        carregarChave().then(function (k) {
+          chave = k;
+          if (!chave) { uid = u.uid; status('☁️ Toque e digite a senha'); return; }
+          ligar(u.uid);
         });
       });
     }).catch(function () { status('⚠️ Sem internet: dados ficam no aparelho'); });
