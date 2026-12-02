@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<!--
+  AJUDA — video-em-fotos.html (FCosta Corretor)
+  O que faz: escolhe um vídeo (MP4, MOV, WEBM...) e tira dele as melhores fotos (as mais nítidas e diferentes entre si).
+  Depois: corta as bordas borradas, deixa a cor mais bonita e tenta apagar letras, preços e telefones.
+  Apaga todas as letras (inclusive o logo velho borrado) e coloca o logo FCOSTA limpo no canto (opção ligada).
+  O que sobrar de letra: use o Pincel (pinta por cima e apaga).
+  Tudo acontece no próprio aparelho. Nada é enviado para a internet (só baixa o leitor de letras, Tesseract, na 1ª vez).
+  Limites: apagar letras em cima de fundo liso fica ótimo; em cima de detalhes (grade, plantas) pode ficar borrado.
+  Se algo quebrar no GitHub: abra o arquivo > "History" e volte a versão.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vídeo em Fotos — FCosta</title>
+<style>
+:root{--bg:#0B111A;--card:#141E2E;--line:#2a3750;--ink:#EEF1F6;--soft:#9AA7BA;--gold:#E0AA47;--ok:#3fbf6f;--er:#ff8a80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 90px}
+.topo{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.topo img{height:52px}
+h1{font-size:26px;margin:0}
+.h{color:var(--soft);font-size:16px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.grande{display:block;width:100%;background:var(--gold);color:#111;border:0;border-radius:14px;padding:20px;font-size:22px;font-weight:800;cursor:pointer;text-align:center}
+button{font:inherit;cursor:pointer}
+.bt{background:#24324a;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:17px;font-weight:600}
+.bt.ouro{background:var(--gold);color:#111;border:0}
+.bt.verde{background:var(--ok);color:#06210f;border:0}
+.bt:disabled{opacity:.5}
+input[type=file]{display:none}
+.ops label{display:flex;gap:12px;align-items:center;padding:10px 0;font-size:18px;border-bottom:1px solid var(--line)}
+.ops label:last-child{border:0}
+.ops input{width:26px;height:26px;flex:none}
+.fmt{display:flex;gap:10px;margin-top:10px}
+.fmt label{border:0;flex:1;justify-content:center;background:#1b2740;border-radius:12px;padding:10px}
+#status{font-size:19px;color:var(--gold);min-height:28px;margin:8px 0}
+.barra{height:12px;background:#1b2740;border-radius:8px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.grade{display:grid;gap:16px}
+@media(min-width:720px){.grade{grid-template-columns:1fr 1fr}}
+.foto{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.foto canvas{display:block;width:100%;height:auto;background:#000}
+.foto .acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+.foto .num{padding:8px 12px 0;color:var(--soft);font-size:15px}
+.hide{display:none!important}
+.aviso{background:#2a2410;border:1px solid #6b5520;border-radius:12px;padding:12px;font-size:16px;color:#f3dfb2}
+/* Pincel */
+#ed{position:fixed;inset:0;background:#000d;z-index:9;display:flex;flex-direction:column}
+#ed .bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:var(--card);align-items:center}
+#ed .area{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:8px}
+#ed .area>div{position:relative;max-width:100%;max-height:100%}
+#ed canvas{display:block;max-width:100%;max-height:calc(100vh - 150px);touch-action:none}
+#edMask{position:absolute;left:0;top:0;width:100%;height:100%;opacity:.55}
+#ed .dica{color:var(--soft);font-size:15px;padding:0 10px 10px;background:var(--card)}
+#ed input[type=range]{width:120px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo"><img src="sen_fundo_logo.png" alt="FCOSTA"><div><h1>Vídeo em Fotos</h1><div class="h">Tira as melhores fotos de um vídeo e apaga letras e preços.</div></div></div>
+
+  <div class="card">
+    <button class="grande" id="btEscolher">🎬 Escolher o vídeo</button>
+    <input type="file" id="arq" accept="video/*,.mp4,.mov,.webm,.m4v,.3gp,.mkv">
+    <div id="status"></div>
+    <div class="barra hide" id="barra"><i></i></div>
+  </div>
+
+  <details class="card ops" id="ops">
+    <summary style="font-size:18px;font-weight:700;cursor:pointer">⚙️ Opções</summary>
+    <label><input type="checkbox" id="oCortar" checked> Cortar as bordas borradas</label>
+    <label><input type="checkbox" id="oBonita" checked> Deixar a cor e a nitidez mais bonitas</label>
+    <label><input type="checkbox" id="oLetras" checked> Apagar letras, preços e telefones sozinho</label>
+    <label><input type="checkbox" id="oLogo" checked> Colocar o logo FCOSTA limpo no canto</label>
+    <label>Quantas fotos: <select id="oQtd" style="font-size:18px;padding:6px;border-radius:8px"><option>4</option><option>6</option><option selected>8</option><option>12</option></select></label>
+    <div class="fmt">
+      <label><input type="radio" name="fmt" value="jpg" checked> JPG (menor)</label>
+      <label><input type="radio" name="fmt" value="png"> PNG (máxima qualidade)</label>
+    </div>
+  </details>
+
+  <div id="resultado" class="hide">
+    <div class="card" style="display:grid;gap:10px">
+      <button class="grande" id="btTodas">⬇️ Baixar todas as fotos</button>
+      <div class="aviso">Sobrou alguma letra? Toque em <b>🖌️ Pincel</b>, pinte por cima e toque em <b>Apagar</b>.</div>
+    </div>
+    <div class="grade" id="grade"></div>
+  </div>
+</div>
+
+<div id="ed" class="hide">
+  <div class="bar">
+    <button class="bt verde" id="edApagar">🧽 Apagar pintado</button>
+    <button class="bt" id="edLimpar">Limpar pincel</button>
+    <span style="color:var(--soft)">Tamanho</span><input type="range" id="edTam" min="6" max="80" value="28">
+    <button class="bt ouro" id="edFechar">✔ Pronto</button>
+  </div>
+  <div class="dica">Pinte com o dedo (ou mouse) por cima das letras que quer apagar.</div>
+  <div class="area"><div><canvas id="edImg"></canvas><canvas id="edMask"></canvas></div></div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const ANAL=320; // tamanho para analisar
+let fotos=[]; // {cv: canvas atual, hist:[ImageData...], nome}
+let logoImg=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function status(t,p){$('#status').textContent=t||'';const b=$('#barra');if(p==null){b.classList.add('hide')}else{b.classList.remove('hide');b.firstElementChild.style.width=Math.round(p*100)+'%'}}
+
+$('#btEscolher').onclick=()=>$('#arq').click();
+$('#arq').onchange=e=>{const f=e.target.files[0];if(f)processar(f);e.target.value=''};
+
+/* ---------- vídeo ---------- */
+function abrirVideo(file){
+  return new Promise((ok,err)=>{
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+    v.src=URL.createObjectURL(file);
+    v.onloadedmetadata=()=>{ if(!v.videoWidth){err(new Error('sem imagem'));return} ok(v)};
+    v.onerror=()=>err(new Error('formato'));
+    setTimeout(()=>err(new Error('demorou')),30000);
+  });
+}
+function irPara(v,t){return new Promise(ok=>{const f=()=>{v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);v.currentTime=Math.min(t,v.duration-0.05)})}
+
+function cinza(id,w,h){const g=new Float32Array(w*h),d=id.data;for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];return g}
+function nitidez(g,w,h,c){ // variância do laplaciano dentro do corte
+  let s=0,s2=0,n=0;
+  for(let y=Math.max(1,c.y);y<Math.min(h-1,c.y+c.h);y++)for(let x=Math.max(1,c.x);x<Math.min(w-1,c.x+c.w);x++){
+    const i=y*w+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w];s+=l;s2+=l*l;n++}
+  if(!n)return 0;const m=s/n;return s2/n-m*m;
+}
+function acharCorte(g,w,h){ // acha a foto do meio (bordas retas e fortes) e tira as faixas borradas dos lados
+  const corte={x:0,y:0,w:w,h:h};
+  const linhas=(n,len,dir)=>{const s=new Float32Array(n),a=new Float32Array(n);
+    for(let i=1;i<n-1;i++){let soma=0,abs=0;for(let j=0;j<len;j++){const v=dir?g[j*w+i+1]-g[j*w+i-1]:g[(i+1)*w+j]-g[(i-1)*w+j];soma+=v;abs+=Math.abs(v)}s[i]=Math.abs(soma)/len;a[i]=Math.abs(soma)/(abs+1e-6)}
+    const m=2+Math.floor(n*.02),c=[];for(let i=m;i<n-m;i++)if(s[i]>=35&&a[i]>=.8&&s[i]>=s[i-1]&&s[i]>=s[i+1])c.push(i);
+    let best=null;for(const x of c)for(const y of c)if(y-x>n*.35){const v=Math.min(s[x],s[y]);if(!best||v>best.v+1||(Math.abs(v-best.v)<=1&&y-x>best.b-best.a))best={a:x,b:y,v}}
+    return best};
+  const cc=linhas(w,h,true);if(cc){corte.x=cc.a+2;corte.w=cc.b-cc.a-3}
+  const rr=linhas(h,w,false);if(rr){corte.y=rr.a+2;corte.h=rr.b-rr.a-3}
+  return corte;
+}
+function miniatura(g,w,h,c){const t=new Float32Array(256);for(let j=0;j<16;j++)for(let i=0;i<16;i++){const x=Math.floor(c.x+(i+.5)*c.w/16),y=Math.floor(c.y+(j+.5)*c.h/16);t[j*16+i]=g[y*w+x]}return t}
+function mediana(a){const b=Array.from(a).sort((x,y)=>x-y);return b[b.length>>1]||0}
+function dif(a,b){let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length}
+
+async function processar(file){
+  $('#resultado').classList.add('hide');$('#grade').innerHTML='';fotos=[];
+  $('#btEscolher').disabled=true;
+  try{
+    status('Abrindo o vídeo…',0);
+    let v;
+    try{v=await abrirVideo(file)}catch(e){status('Este vídeo não abriu neste navegador. Tente um MP4 ou abra no Chrome.');return}
+    const W=v.videoWidth,H=v.videoHeight,dur=v.duration;
+    const aw=W>=H?ANAL:Math.round(ANAL*W/H),ah=Math.round(aw*H/W);
+    const ac=document.createElement('canvas');ac.width=aw;ac.height=ah;const ax=ac.getContext('2d',{willReadFrequently:true});
+    const N=Math.max(12,Math.min(90,Math.round(dur*2)));
+    const cand=[];
+    for(let k=0;k<N;k++){
+      const t=dur*(k+.5)/N;
+      await irPara(v,t);
+      ax.drawImage(v,0,0,aw,ah);
+      const id=ax.getImageData(0,0,aw,ah),g=cinza(id,aw,ah);
+      let m=0;for(let i=0;i<g.length;i+=7)m+=g[i];m/=g.length/7;
+      const c=$('#oCortar').checked?acharCorte(g,aw,ah):{x:0,y:0,w:aw,h:ah};
+      const nt=(m<25||m>235)?0:nitidez(g,aw,ah,c);
+      const mini=miniatura(g,aw,ah,{x:0,y:0,w:aw,h:ah});
+      await irPara(v,t+Math.min(.25,dur/N/3));ax.drawImage(v,0,0,aw,ah);
+      const mov=dif(mini,miniatura(cinza(ax.getImageData(0,0,aw,ah),aw,ah),aw,ah,{x:0,y:0,w:aw,h:ah}));
+      cand.push({t,c,nt,mov,mini:miniatura(g,aw,ah,c)});
+      status('Procurando as fotos mais bonitas…',(k+1)/N*.5);
+    }
+    // escolhe as mais nítidas e diferentes entre si
+    const qtd=+$('#oQtd').value;
+    // fotos paradas (sem troca de cena) valem mais
+    const movMed=mediana(cand.map(c=>c.mov));
+    cand.forEach(c=>{c.sc=c.nt/(1+c.mov/3);if(c.mov>Math.max(6,movMed*1.6))c.sc*=.2});
+    const ord=cand.filter(c=>c.nt>0).sort((a,b)=>b.sc-a.sc);
+    const melhorNt=ord.length?ord[0].sc:0;const esc=[];
+    for(const c of ord){ if(esc.length>=qtd)break; if(c.sc<melhorNt*.15)break;
+      if(esc.every(e=>dif(e.mini,c.mini)>14&&Math.abs(e.t-c.t)>dur/(N)*1.5))esc.push(c)}
+    for(const c of ord){ if(esc.length>=qtd)break; if(!esc.includes(c)&&esc.every(e=>dif(e.mini,c.mini)>6))esc.push(c)}
+    esc.sort((a,b)=>a.t-b.t);
+    if(!esc.length){status('Não achei fotos boas neste vídeo.');return}
+    // pega cada foto em tamanho real
+    const nomeBase=file.name.replace(/\.[^.]+$/,'').replace(/[^\w-]+/g,'-').slice(0,30)||'video';
+    for(let i=0;i<esc.length;i++){
+      const c=esc[i];await irPara(v,c.t);
+      const sx=W/aw,sy=H/ah;
+      const cx=Math.round(c.c.x*sx),cy=Math.round(c.c.y*sy),cw=Math.round(c.c.w*sx),ch=Math.round(c.c.h*sy);
+      const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+      cv.getContext('2d').drawImage(v,cx,cy,cw,ch,0,0,cw,ch);
+      fotos.push({cv,hist:[],nome:'FCOSTA-'+nomeBase+'-'+String(i+1).padStart(2,'0')});
+      status('Pegando as fotos em tamanho real…',.5+(i+1)/esc.length*.1);
+    }
+    URL.revokeObjectURL(v.src);
+    mostrar();
+    // melhorias
+    for(let i=0;i<fotos.length;i++){
+      const f=fotos[i];
+      if($('#oBonita').checked){embelezar(f.cv)}
+      if($('#oLetras').checked){
+        status('Apagando letras da foto '+(i+1)+' de '+fotos.length+'… (pode demorar)',.6+i/fotos.length*.4);
+        try{await apagarLetras(f)}catch(e){console.warn(e);status('Não consegui carregar o leitor de letras (sem internet?). Use o Pincel.');await sleep(1500)}
+      }
+      if($('#oLogo').checked)f.logo=await porLogo(f.cv);
+      f.hist=[];atualizarCard(i);
+    }
+    status('Pronto! '+fotos.length+' fotos. ✅');
+  }finally{$('#btEscolher').disabled=false}
+}
+
+/* ---------- cartões ---------- */
+function mostrar(){
+  const gr=$('#grade');gr.innerHTML='';
+  fotos.forEach((f,i)=>{
+    const d=document.createElement('div');d.className='foto';
+    d.innerHTML='<div class="num">Foto '+(i+1)+'</div><div class="lugar"></div><div class="acoes">'+
+      '<button class="bt verde" data-a="baixar">⬇️ Baixar</button>'+
+      '<button class="bt" data-a="pincel">🖌️ Pincel</button>'+
+      '<button class="bt" data-a="letras">🧽 Apagar letras</button>'+
+      '<button class="bt" data-a="voltar">↩️ Desfazer</button></div>';
+    d.querySelector('.lugar').appendChild(f.cv);
+    d.onclick=async e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
+      if(a==='baixar')baixar(f);
+      if(a==='pincel')abrirPincel(f,i);
+      if(a==='voltar'){const h=f.hist.pop();if(h){f.cv.width=h.width;f.cv.height=h.height;f.cv.getContext('2d').putImageData(h,0,0)}else status('Nada para desfazer.')}
+      if(a==='letras'){e.target.disabled=true;status('Apagando letras…');try{await apagarLetras(f,true)}catch(er){status('Não consegui carregar o leitor de letras. Use o Pincel.')}e.target.disabled=false}
+    };
+    f.card=d;gr.appendChild(d);
+  });
+  $('#resultado').classList.remove('hide');
+}
+function atualizarCard(i){/* o canvas já é o mesmo do cartão */}
+function guardar(f){const x=f.cv.getContext('2d');f.hist.push(x.getImageData(0,0,f.cv.width,f.cv.height));if(f.hist.length>6)f.hist.shift()}
+
+function formato(){return document.querySelector('input[name=fmt]:checked').value}
+function baixar(f){
+  const fm=formato();
+  f.cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.nome+'.'+fm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},fm==='png'?'image/png':'image/jpeg',.93);
+}
+$('#btTodas').onclick=async()=>{
+  const fm=formato();
+  // no celular: tenta salvar tudo de uma vez pelo "Compartilhar"
+  if(navigator.canShare){
+    const arqs=await Promise.all(fotos.map(f=>new Promise(ok=>f.cv.toBlob(b=>ok(new File([b],f.nome+'.'+fm,{type:b.type})),fm==='png'?'image/png':'image/jpeg',.93))));
+    if(navigator.canShare({files:arqs})){try{await navigator.share({files:arqs});return}catch(e){if(e.name==='AbortError')return}}
+  }
+  for(const f of fotos){baixar(f);await sleep(700)}
+};
+
+/* ---------- deixar bonita: nível automático, cor e nitidez ---------- */
+function embelezar(cv){
+  const x=cv.getContext('2d'),w=cv.width,h=cv.height,id=x.getImageData(0,0,w,h),d=id.data;
+  const hs=new Uint32Array(256);for(let i=0;i<d.length;i+=4)hs[(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0]++;
+  const tot=w*h;let a=0,lo=0,hi=255;for(let i=0;i<256;i++){a+=hs[i];if(a>tot*.005){lo=i;break}}
+  a=0;for(let i=255;i>=0;i--){a+=hs[i];if(a>tot*.005){hi=i;break}}
+  lo=Math.min(lo,40);hi=Math.max(hi,215);const k=255/Math.max(40,hi-lo);
+  const lut=new Uint8ClampedArray(256);for(let i=0;i<256;i++)lut[i]=(i-lo)*k;
+  const src=new Uint8ClampedArray(d);
+  for(let i=0;i<d.length;i+=4){let r=lut[d[i]],g=lut[d[i+1]],b=lut[d[i+2]];const m=(r+g+b)/3;
+    d[i]=m+(r-m)*1.12;d[i+1]=m+(g-m)*1.12;d[i+2]=m+(b-m)*1.12}
+  // nitidez leve (máscara de nitidez 3x3)
+  const o=new Uint8ClampedArray(d),q=.45;
+  for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=(y*w+X)*4;
+    for(let c=0;c<3;c++){const v=o[i+c],bl=(o[i+c-4]+o[i+c+4]+o[i+c-w*4]+o[i+c+w*4])/4;d[i+c]=v+(v-bl)*q}}
+  x.putImageData(id,0,0);
+}
+
+/* ---------- apagar letras ---------- */
+let worker=null;
+async function leitor(){
+  if(worker)return worker;
+  if(!window.Tesseract){await new Promise((ok,err)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=err;document.head.appendChild(s)})}
+  worker=await Tesseract.createWorker('por');
+  return worker;
+}
+async function apagarLetras(f,avisar){
+  const w=await leitor(),cv=f.cv,W=cv.width,H=cv.height;
+  // lê em tamanho médio (mais rápido) e também com cores invertidas (letra clara em fundo escuro)
+  const esc=Math.min(1,1600/Math.max(W,H)),lw=Math.round(W*esc),lh=Math.round(H*esc);
+  const t=document.createElement('canvas');t.width=lw;t.height=lh;const tx=t.getContext('2d');
+  const caixas=[];
+  for(const inv of [false,true]){
+    tx.filter=inv?'invert(1) grayscale(1) contrast(1.4)':'grayscale(1) contrast(1.4)';tx.drawImage(cv,0,0,lw,lh);tx.filter='none';
+    const r=await w.recognize(t,{},{blocks:true});
+    const palavras=[];(r.data.blocks||[]).forEach(b=>b.paragraphs.forEach(p=>p.lines.forEach(l=>l.words.forEach(x=>palavras.push(x)))));
+    for(const p of palavras){
+      const tx2=(p.text||'').trim(),bb=p.bbox,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0;
+      if(!tx2||p.confidence<50||tx2.length<2&&!/[0-9$]/.test(tx2))continue;
+      if(!/[A-Za-zÀ-ú0-9$]{2,}/.test(tx2)&&!/^[0-9$]$/.test(tx2))continue;
+      if(bh<7||bh>lh*.12||bw>lw*.9||bw<bh*.5)continue;
+      caixas.push({x:bb.x0/esc,y:bb.y0/esc,w:bw/esc,h:bh/esc,t:tx2});
+    }
+  }
+  const L=f.logo; // não apaga o logo limpo que a página colocou
+  const apagar=L?caixas.filter(c=>!(c.x+c.w>L.x&&c.x<L.x+L.w&&c.y+c.h>L.y&&c.y<L.y+L.h)):caixas;
+  if(!apagar.length){if(avisar)status('Não achei letras nesta foto. Se tiver, use o Pincel.');return 0}
+  const mask=new Uint8Array(W*H);
+  for(const c of apagar){const p=Math.round(c.h*.28)+2;
+    const x0=Math.max(0,Math.floor(c.x-p)),y0=Math.max(0,Math.floor(c.y-p)),x1=Math.min(W,Math.ceil(c.x+c.w+p)),y1=Math.min(H,Math.ceil(c.y+c.h+p));
+    for(let y=y0;y<y1;y++)mask.fill(1,y*W+x0,y*W+x1)}
+  tarjas(cv,mask,apagar);
+  guardar(f);preencher(cv,mask);
+  if(avisar)status('Apaguei '+apagar.length+' palavra(s). Se sobrou algo, use o Pincel.');
+  return apagar.length;
+}
+
+/* Tarja (faixa escura/colorida atrás das letras): cresce a partir da letra enquanto a cor é igual e lisa. */
+function tarjas(cv,mask,caixas){
+  const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data,L=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++)L[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  const vis=new Uint8Array(W*H),maxA=W*H*.22;
+  for(const c of caixas){
+    const p=Math.round(c.h*.28)+4,x0=Math.max(1,Math.floor(c.x-p)),y0=Math.max(1,Math.floor(c.y-p)),x1=Math.min(W-2,Math.ceil(c.x+c.w+p)),y1=Math.min(H-2,Math.ceil(c.y+c.h+p));
+    // cor do anel em volta da palavra
+    const anel=[];for(let x=x0;x<=x1;x++){anel.push(y0*W+x,y1*W+x)}for(let y=y0;y<=y1;y++){anel.push(y*W+x0,y*W+x1)}
+    const vals=anel.map(i=>L[i]).sort((a,b)=>a-b),med=vals[vals.length>>1];
+    let iguais=0;for(const v of vals)if(Math.abs(v-med)<12)iguais++;
+    if(iguais<vals.length*.6)continue; // em volta não é liso: não é tarja
+    const fila=anel.filter(i=>!vis[i]&&Math.abs(L[i]-med)<12),reg=[];fila.forEach(i=>vis[i]=1);
+    while(fila.length&&reg.length<maxA){const i=fila.pop();reg.push(i);const x=i%W,y=(i/W)|0;
+      if(x<1||y<1||x>W-2||y>H-2)continue;
+      for(const j of [i-1,i+1,i-W,i+W])if(!vis[j]&&Math.abs(L[j]-med)<12&&Math.abs(L[j+1]-L[j-1])+Math.abs(L[j+W]-L[j-W])<20){vis[j]=1;fila.push(j)}}
+    if(reg.length>=maxA||reg.length<c.w*c.h*.3)continue;
+    let a=W,b=H,e=0,g=0;for(const i of reg){const x=i%W,y=(i/W)|0;if(x<a)a=x;if(x>e)e=x;if(y<b)b=y;if(y>g)g=y}
+    const area=(e-a+1)*(g-b+1);
+    if(area>maxA)continue;
+    if(reg.length>area*.5){const m=3;for(let y=Math.max(0,b-m);y<=Math.min(H-1,g+m);y++)mask.fill(1,y*W+Math.max(0,a-m),y*W+Math.min(W,e+m+1))}
+    else for(const i of reg)mask[i]=1;
+  }
+}
+
+/* Preenche a área marcada usando as cores em volta (pirâmide + difusão). */
+function preencher(cv,mask){
+  const x=cv.getContext('2d'),W=cv.width,H=cv.height,id=x.getImageData(0,0,W,H),d=id.data;
+  // nível 0
+  const lv=[];let w=W,h=H;
+  let L={w,h,c:new Float32Array(w*h*3),k:new Float32Array(w*h)};
+  for(let i=0;i<w*h;i++){const kn=mask[i]?0:1;L.k[i]=kn;L.c[i*3]=d[i*4]*kn;L.c[i*3+1]=d[i*4+1]*kn;L.c[i*3+2]=d[i*4+2]*kn}
+  lv.push(L);
+  while(w>4&&h>4){
+    const nw=Math.ceil(w/2),nh=Math.ceil(h/2),N={w:nw,h:nh,c:new Float32Array(nw*nh*3),k:new Float32Array(nw*nh)};
+    let falta=0;
+    for(let y=0;y<nh;y++)for(let X=0;X<nw;X++){let s0=0,s1=0,s2=0,kk=0;
+      for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const yy=Math.min(h-1,y*2+dy),xx=Math.min(w-1,X*2+dx),j=yy*w+xx,kn=L.k[j];
+        if(kn>0){s0+=L.c[j*3];s1+=L.c[j*3+1];s2+=L.c[j*3+2];kk+=kn}}
+      const i=y*nw+X;if(kk>0){N.c[i*3]=s0/kk;N.c[i*3+1]=s1/kk;N.c[i*3+2]=s2/kk;N.k[i]=1}else falta++}
+    // normaliza (níveis acima de 0 guardam cor já dividida)
+    lv.push(N);L=N;w=nw;h=nh;if(!falta)break;
+  }
+  // nível 0 guarda cor*k (k é 0/1), então já é cor
+  // de cima para baixo
+  for(let li=lv.length-1;li>=0;li--){
+    const A=lv[li],aw=A.w,ah=A.h,des=[];
+    for(let i=0;i<aw*ah;i++)if(!A.k[i])des.push(i);
+    if(!des.length)continue;
+    if(li===lv.length-1){let m=[0,0,0],n=0;for(let i=0;i<aw*ah;i++)if(A.k[i]){m[0]+=A.c[i*3];m[1]+=A.c[i*3+1];m[2]+=A.c[i*3+2];n++}
+      n=n||1;for(const i of des){A.c[i*3]=m[0]/n;A.c[i*3+1]=m[1]/n;A.c[i*3+2]=m[2]/n}}
+    else{const B=lv[li+1];
+      for(const i of des){const X=i%aw,y=(i/aw)|0;const fx=Math.min(B.w-1,(X-.5)/2),fy=Math.min(B.h-1,(y-.5)/2);
+        const x0=Math.max(0,Math.floor(fx)),y0=Math.max(0,Math.floor(fy)),x1=Math.min(B.w-1,x0+1),y1=Math.min(B.h-1,y0+1),ax=Math.max(0,fx-x0),ay=Math.max(0,fy-y0);
+        for(let c=0;c<3;c++){const v=(B.c[(y0*B.w+x0)*3+c]*(1-ax)+B.c[(y0*B.w+x1)*3+c]*ax)*(1-ay)+(B.c[(y1*B.w+x0)*3+c]*(1-ax)+B.c[(y1*B.w+x1)*3+c]*ax)*ay;A.c[i*3+c]=v}}}
+    // difusão (suaviza a emenda)
+    const it=li===lv.length-1?40:6;
+    for(let r=0;r<it;r++)for(const i of des){const X=i%aw,y=(i/aw)|0;let n=0,s0=0,s1=0,s2=0;
+      const vz=[X>0?i-1:-1,X<aw-1?i+1:-1,y>0?i-aw:-1,y<ah-1?i+aw:-1];
+      for(const j of vz)if(j>=0){s0+=A.c[j*3];s1+=A.c[j*3+1];s2+=A.c[j*3+2];n++}
+      A.c[i*3]=s0/n;A.c[i*3+1]=s1/n;A.c[i*3+2]=s2/n}
+    // marca como conhecido para o nível de baixo não precisar
+  }
+  const B=lv[0];
+  for(let i=0;i<W*H;i++)if(mask[i]){const ru=(Math.random()-.5)*5;d[i*4]=B.c[i*3]+ru;d[i*4+1]=B.c[i*3+1]+ru;d[i*4+2]=B.c[i*3+2]+ru}
+  x.putImageData(id,0,0);
+}
+
+/* ---------- logo ---------- */
+function carregarLogo(){return logoImg?Promise.resolve(logoImg):new Promise(ok=>{const i=new Image();i.onload=()=>{logoImg=i;ok(i)};i.onerror=()=>ok(null);i.src='sen_fundo_logo.png'})}
+async function porLogo(cv){const l=await carregarLogo();if(!l)return;const x=cv.getContext('2d'),s=Math.min(cv.width,cv.height)*.18,r=l.width/l.height,lw=r>=1?s:s*r,lh=r>=1?s/r:s,m=Math.round(s*.12);
+  x.globalAlpha=.92;x.drawImage(l,cv.width-lw-m,m,lw,lh);x.globalAlpha=1;return{x:cv.width-lw-m,y:m,w:lw,h:lh}}
+
+/* ---------- pincel ---------- */
+let edF=null;
+function abrirPincel(f){
+  edF=f;const a=$('#edImg'),m=$('#edMask');a.width=m.width=f.cv.width;a.height=m.height=f.cv.height;
+  a.getContext('2d').drawImage(f.cv,0,0);m.getContext('2d').clearRect(0,0,m.width,m.height);
+  $('#ed').classList.remove('hide');
+}
+(function(){
+  const m=$('#edMask');let pint=false,ult=null;
+  const pos=e=>{const r=m.getBoundingClientRect();return{x:(e.clientX-r.left)*m.width/r.width,y:(e.clientY-r.top)*m.height/r.height}};
+  const tam=()=>+$('#edTam').value*m.width/m.getBoundingClientRect().width;
+  const tr=(a,b)=>{const x=m.getContext('2d');x.strokeStyle='#ff2a2a';x.lineCap='round';x.lineWidth=tam();x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()};
+  m.addEventListener('pointerdown',e=>{pint=true;m.setPointerCapture(e.pointerId);ult=pos(e);tr(ult,ult)});
+  m.addEventListener('pointermove',e=>{if(!pint)return;const p=pos(e);tr(ult,p);ult=p});
+  m.addEventListener('pointerup',()=>pint=false);m.addEventListener('pointercancel',()=>pint=false);
+  $('#edLimpar').onclick=()=>m.getContext('2d').clearRect(0,0,m.width,m.height);
+  $('#edApagar').onclick=()=>{
+    const md=m.getContext('2d').getImageData(0,0,m.width,m.height).data,mk=new Uint8Array(m.width*m.height);let n=0;
+    for(let i=0;i<mk.length;i++)if(md[i*4+3]>10){mk[i]=1;n++}
+    if(!n)return;guardar(edF);preencher(edF.cv,mk);
+    $('#edImg').getContext('2d').drawImage(edF.cv,0,0);m.getContext('2d').clearRect(0,0,m.width,m.height);
+  };
+  $('#edFechar').onclick=()=>{$('#ed').classList.add('hide');edF=null};
+})();
+</script>
+</body>
+</html>
