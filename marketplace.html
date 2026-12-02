@@ -28,7 +28,11 @@ p{margin:0 0 10px}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.feito{background:var(--okbg);border-color:var(--ok);color:var(--tx)}
 .passo{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
-.passo .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--az);color:#fff;display:grid;place-items:center;font-weight:800}
+.passo .n{flex:none;width:52px;height:52px;border-radius:50%;background:var(--az);color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px}
+.passo{align-items:center}
+.fb4 p{margin:0 0 6px;font-size:18px}
+.seq{font-weight:800;font-size:20px!important;color:var(--fb)}
+.btn.ok.feito{background:var(--okbg);color:var(--tx)}
 .passo>div{flex:1;min-width:0}
 input{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid var(--l);border-radius:12px;background:var(--bg);color:var(--tx)}
 .imv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--c);border:1px solid var(--l);border-radius:14px;padding:10px;margin-bottom:8px;cursor:pointer;color:var(--tx);font:inherit}
@@ -66,7 +70,8 @@ li{margin-bottom:6px}
 (function(){"use strict";
 /* Mesmo banco de imóveis do site e do Publicador (Firebase, nó fcosta_imoveis). Só lê. */
 var DB="https://fcosta2026-847c3-default-rtdb.firebaseio.com",SITE="https://fcostacorretor.com",KIM="pub2_imoveis",KMK="mkt_fcosta";
-var MKT="https://www.facebook.com/marketplace/create/rental";
+/* O app do Facebook não abre direto a tela de criar anúncio (cai numa busca vazia). Abrimos o Marketplace e ele toca em Vender. */
+var MKT="https://www.facebook.com/marketplace/";
 var CFG={nome:"Sérgio Costa",creci:"CRECI-SP 294791-F",whats:"11993509109"};
 try{var o=JSON.parse(localStorage.getItem("pub2_fcosta")||"null");if(o&&o.cfg){["nome","creci","whats"].forEach(function(k){if(o.cfg[k])CFG[k]=o.cfg[k]})}}catch(e){}
 var IM=[],cur=null,busca="",FEITO={},CARREGOU=false;
@@ -140,15 +145,14 @@ function render(){var h="";
  h+='<div class="card esc">'+(f?'<img src="'+esc(cloud(f,300))+'" alt="">':'')+'<div><b>'+esc(i.titulo)+'</b><span class="mut">'+esc([i.codigo,onde(i),money(i.preco)].filter(Boolean).join(" · "))+'</span><br><a href="#" data-a="trocar">Trocar imóvel</a></div></div>';
  if(fz){var dias=Math.floor((Date.now()-fz)/864e5);h+=dias>=7?'<div class="aviso">⏰ Você anunciou este imóvel '+quando(fz)+'. <b>Hora de renovar:</b> no Facebook, abra <b>Marketplace › Seus anúncios</b> e toque em <b>Renovar</b>. Se não aparecer Renovar, anuncie de novo por aqui.</div>':'<div class="dica">✅ Você já anunciou este imóvel '+quando(fz)+'. Pode renovar depois de 7 dias.</div>'}
  h+='<div class="card">'
-  +'<div class="passo"><span class="n">1</span><div><button class="btn ok" id="bfotos" data-a="fotos">📷 Salvar as fotos ('+nf+')<small>Ficam na Galeria do celular</small></button></div></div>'
-  +'<div class="passo"><span class="n">2</span><div><button class="btn fb" data-a="ir">📋 Copiar o texto e abrir o Marketplace<small>Já abre a tela de criar anúncio de imóvel</small></button></div></div>'
-  +'<div class="passo"><span class="n">3</span><div><p><b>No Facebook:</b></p><ol><li>Toque em <b>Adicionar fotos</b> e escolha as fotos que você salvou.</li><li>Na <b>Descrição</b>, segure o dedo e toque em <b>Colar</b>.</li><li>Os outros campos estão aqui embaixo. <b>Toque no que precisar para copiar</b>.</li><li>Toque em <b>Avançar</b> e <b>Publicar</b>. Pronto!</li></ol></div></div>'
+  +'<div class="passo"><span class="n">1</span><div><button class="btn ok" id="bfotos" data-a="fotos">📷 Salvar as fotos</button></div></div>'
+  +'<div class="passo"><span class="n">2</span><div><button class="btn ok" id="btexto" data-a="desc">📋 Copiar o texto</button></div></div>'
+  +'<div class="passo"><span class="n">3</span><div><button class="btn fb" data-a="ir">🛒 Abrir o Facebook</button></div></div>'
+  +'<div class="passo"><span class="n">4</span><div class="fb4"><p>No Facebook, toque em:</p><p class="seq">Vender › Imóvel à venda ou para alugar</p><p>Coloque as fotos.<br>Na <b>Descrição</b>: segure o dedo › <b>Colar</b>.<br>Toque em <b>Publicar</b>. Pronto!</p></div></div>'
   +'</div>';
- h+='<div class="card"><h2>📝 Campos do anúncio</h2><p class="mut">Toque para copiar e cole no campo com o mesmo nome no Facebook.</p><div class="ficha">'
+ h+='<details class="card"><summary>O Facebook pediu preço, quartos ou endereço? Toque aqui</summary><p class="mut" style="margin-top:8px">Toque no que precisar. Ele copia. Depois cole no Facebook.</p><div class="ficha">'
   +ficha(i).map(function(x,n){return'<button data-fi="'+n+'"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></button>'}).join("")
-  +'<button data-a="desc"><span>Descrição</span><b>copiar de novo</b></button></div></div>';
- h+='<details class="card"><summary>👀 Ver o texto do anúncio</summary><p class="mut" style="white-space:pre-wrap;margin-top:8px">'+esc(textoMkt(i))+'</p></details>';
- h+='<details class="card"><summary>💡 Dicas para vender mais no Marketplace</summary><ul><li>Use <b>a melhor foto primeiro</b> (fachada ou sala), deitada (horizontal).</li><li>Coloque o <b>preço certo</b>: anúncio sem preço aparece menos.</li><li><b>Renove a cada 7 dias</b>. O anúncio volta para o topo.</li><li><b>Responda rápido</b> as mensagens. O Facebook mostra mais quem responde rápido.</li><li>Não coloque link de site no texto. O Marketplace pode esconder o anúncio.</li></ul></details>';
+  +'</div></details>';
  h+='<button class="btn" data-a="trocar">🏠 Anunciar outro imóvel</button>';
  $("app").innerHTML=h}
 document.addEventListener("click",function(e){var t=e.target.closest("[data-im],[data-a],[data-fi]");if(!t)return;
@@ -157,8 +161,8 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-im],
  var a=t.dataset.a;e.preventDefault();
  if(a==="trocar"){cur=null;render();window.scrollTo(0,0)}
  else if(a==="fotos")salvarFotos();
- else if(a==="desc"){copiar(textoMkt(cur));toast("Descrição copiada")}
- else if(a==="ir"){copiar(textoMkt(cur));marca();toast("Texto copiado! Abrindo o Marketplace…");window.open(MKT,"_blank","noopener");setTimeout(render,800)}});
+ else if(a==="desc"){copiar(textoMkt(cur));t.classList.add("feito");t.textContent="✅ Texto copiado";toast("Texto copiado")}
+ else if(a==="ir"){marca();window.open(MKT,"_blank","noopener")}});
 render();carregar();
 })();
 </script>
