@@ -129,9 +129,16 @@ function textoMkt(i){var pr=money(i.preco),al=i.status==="aluguel";
 function ficha(i){var al=i.status==="aluguel",a=m2(i.construida||i.area||i.terreno);
  return[["Venda ou aluguel",al?"Aluguel":"Venda"],["Tipo de imóvel",i.tipo],["Quartos",i.quartos||""],["Banheiros",i.banheiros||""],["Preço",numero(i.preco)],["Endereço",[i.endereco,onde(i)].filter(Boolean).join(", ")],["Metros quadrados",a]].filter(function(x){return x[1]!==""&&x[1]!=null})}
 function quando(ts){var d=Math.floor((Date.now()-ts)/864e5);return d<1?"hoje":d===1?"ontem":"há "+d+" dias"}
-function marca(){FEITO[cur.id]=Date.now();try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}
- try{var k="pub2_mural|"+new Date().toDateString()+"|"+cur.id+"|Marketplace";if(!localStorage.getItem(k)){localStorage.setItem(k,1);
-  fetch(DB+"/fcosta_publicacoes.json",{method:"POST",body:JSON.stringify({imovelId:cur.id,codigo:cur.codigo,titulo:cur.titulo,capa:cur.fotos[0]||"",canal:"Marketplace",ferramenta:"marketplace",criado:new Date().toISOString()})}).catch(function(){})}}catch(e){}}
+/* Histórico de cada imóvel: datas em que postou e renovou (só neste aparelho). */
+var KMH="mkt_hist",HIST={};try{HIST=JSON.parse(localStorage.getItem(KMH)||"{}")||{}}catch(e){HIST={}}
+function dt(ts){var d=new Date(ts);return("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)}
+function faltam(i){return Math.max(0,7-Math.floor((Date.now()-FEITO[i.id])/864e5))}
+function primeira(i){var h=HIST[i.id]||[];for(var k=0;k<h.length;k++)if(h[k].o==="postei")return h[k].t;return FEITO[i.id]}
+function desmarca(){delete FEITO[cur.id];try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}}
+function marca(tipo){FEITO[cur.id]=Date.now();try{localStorage.setItem(KMK,JSON.stringify(FEITO))}catch(e){}
+ tipo=tipo||"postei";(HIST[cur.id]=HIST[cur.id]||[]).push({t:Date.now(),o:tipo});try{localStorage.setItem(KMH,JSON.stringify(HIST))}catch(e){}
+ try{var k="pub2_mural|"+new Date().toDateString()+"|"+cur.id+"|Marketplace|"+tipo;if(!localStorage.getItem(k)){localStorage.setItem(k,1);
+  fetch(DB+"/fcosta_publicacoes.json",{method:"POST",body:JSON.stringify({imovelId:cur.id,codigo:cur.codigo,titulo:cur.titulo,capa:cur.fotos[0]||"",canal:tipo==="renovei"?"Marketplace (renovado)":"Marketplace",ferramenta:"marketplace",criado:new Date().toISOString()})}).catch(function(){})}}catch(e){}}
 
 /* ===== Fotos: salva no celular para escolher no Facebook ===== */
 function salvarFotos(){var i=cur,l=i.fotos.slice(0,10);if(!l.length){toast("Este imóvel não tem fotos");return}
@@ -140,33 +147,37 @@ function salvarFotos(){var i=cur,l=i.fotos.slice(0,10);if(!l.length){toast("Este
  var b=$("bfotos");if(b){b.classList.add("feito");b.innerHTML="✅ Fotos salvas<small>Estão na Galeria (pasta Downloads)</small>"}}
 
 /* ===== Telas ===== */
-function card(i){var f=i.fotos[0],fz=FEITO[i.id];return'<button class="imv" data-im="'+esc(i.id)+'">'+(f?'<img loading="lazy" src="'+esc(cloud(f,200))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc([i.codigo,onde(i)].filter(Boolean).join(" · "))+'<br>'+esc(money(i.preco))+'</span>'+(fz?'<br><em>'+(postado(i)?'✅ postado '+quando(fz):'🔁 renovar (postado '+quando(fz)+')')+'</em>':'')+'</div></button>'}
+function card(i){var f=i.fotos[0],fz=FEITO[i.id];return'<button class="imv" data-im="'+esc(i.id)+'">'+(f?'<img loading="lazy" src="'+esc(cloud(f,200))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc([i.codigo,onde(i)].filter(Boolean).join(" · "))+'<br>'+esc(money(i.preco))+'</span>'+(fz?'<br><em>'+(postado(i)?'✅ no ar desde '+dt(primeira(i))+' · renovar em '+faltam(i)+(faltam(i)===1?' dia':' dias'):'🔁 hora de renovar (desde '+dt(primeira(i))+')')+'</em>':'')+'</div></button>'}
 /* Fila: o que ainda não foi postado (ou foi há 7 dias ou mais) fica em "Para postar". Postou: sai da fila por 7 dias. */
 function postado(i){var fz=FEITO[i.id];return!!fz&&Date.now()-fz<7*864e5}
 function lista(){var t=busca.toLowerCase(),l=IM.filter(function(i){return!t||(i.titulo+" "+i.codigo+" "+i.bairro+" "+i.cidade).toLowerCase().indexOf(t)>-1});
  if(!l.length)return'<p class="mut">'+(CARREGOU?'Nenhum imóvel encontrado.':'⏳ Carregando os imóveis…')+'</p>';
  var pe=l.filter(function(i){return!postado(i)}),fe=l.filter(postado);
- return'<h2 style="margin:6px 0 10px">🟡 Para postar ('+pe.length+')</h2>'+(pe.map(card).join("")||'<div class="dica">🎉 Tudo postado! Os imóveis voltam para cá depois de 7 dias, para renovar.</div>')
-  +(fe.length?'<details class="card" style="margin-top:14px"><summary>✅ Já postados ('+fe.length+'). Voltam para a fila em 7 dias</summary><div style="margin-top:8px">'+fe.map(card).join("")+'</div></details>':'')}
+ return'<h2 style="margin:6px 0 10px">🟡 Para postar ou renovar ('+pe.length+')</h2>'+(pe.map(card).join("")||'<div class="dica">🎉 Tudo postado! Os imóveis voltam para cá depois de 7 dias, para renovar.</div>')
+  +(fe.length?'<details class="card" style="margin-top:14px"><summary>✅ Já estão no Marketplace ('+fe.length+')</summary><p class="mut" style="margin-top:8px">Não poste estes de novo. Eles voltam para a fila quando for hora de renovar.</p><div style="margin-top:8px">'+fe.map(card).join("")+'</div></details>':'')}
 function render(){var h="";
  if(!cur){
   h+='<div class="card"><h2>Qual imóvel vai anunciar?</h2><p class="mut">Toque no imóvel. Depois de postar, toque em <b>Já postei</b> e ele sai da fila.</p><input id="bus" type="search" placeholder="🔎 Procurar (nome, código, bairro)" value="'+esc(busca)+'" aria-label="Procurar imóvel"></div><div id="lis">'+lista()+'</div>';
+  h+='<details class="card"><summary>ℹ️ Quanto tempo o anúncio fica? Precisa renovar?</summary><ul style="margin-top:8px"><li>O anúncio fica no Marketplace até você marcar como <b>vendido</b> ou apagar. Mas, com o tempo, ele vai aparecendo menos.</li><li><b>7 dias</b> depois de postar, o Facebook libera o botão <b>Renovar</b>. Renovar põe o anúncio no topo de novo, de graça.</li><li><b>Não poste o mesmo imóvel duas vezes.</b> O Facebook pode esconder anúncio repetido. Use sempre <b>Renovar</b>.</li><li>Vendeu ou alugou? No Facebook, marque como <b>Vendido</b>.</li></ul><p class="mut">Esta lista fica guardada neste celular.</p></details>';
   $("app").innerHTML=h;var b=$("bus");if(b)b.oninput=function(){busca=this.value;$("lis").innerHTML=lista()};return}
  var i=cur,f=i.fotos[0],fz=FEITO[i.id],nf=Math.min(10,i.fotos.length);
  h+='<div class="card esc">'+(f?'<img src="'+esc(cloud(f,300))+'" alt="">':'')+'<div><b>'+esc(i.titulo)+'</b><span class="mut">'+esc([i.codigo,onde(i),money(i.preco)].filter(Boolean).join(" · "))+'</span><br><a href="#" data-a="trocar">Trocar imóvel</a></div></div>';
- if(fz){var dias=Math.floor((Date.now()-fz)/864e5);h+=dias>=7?'<div class="aviso">⏰ Você anunciou este imóvel '+quando(fz)+'. <b>Hora de renovar:</b> no Facebook, abra <b>Marketplace › Seus anúncios</b> e toque em <b>Renovar</b>. Se não aparecer Renovar, anuncie de novo por aqui.</div>':'<div class="dica">✅ Você já anunciou este imóvel '+quando(fz)+'. Pode renovar depois de 7 dias.</div>'}
- h+='<div class="card">'
+ var noAr=fz&&Date.now()-fz<7*864e5,renova=fz&&!noAr,passos='';
+ passos+='<div class="card">'
   +'<div class="passo"><span class="n">1</span><div><button class="btn ok" id="bfotos" data-a="fotos">📷 Salvar as fotos</button></div></div>'
   +'<div class="passo"><span class="n">2</span><div><button class="btn ok" id="btexto" data-a="desc">📋 Copiar o texto</button></div></div>'
   +'<div class="passo"><span class="n">3</span><div><button class="btn fb" data-a="ir">🛒 Abrir o anúncio do Marketplace</button><p class="mut" style="margin-top:6px">Abre no navegador <b>Chrome</b>, já na tela de criar o anúncio de imóvel. Se pedir, entre no Facebook (só da 1ª vez).</p></div></div>'
   +'<div class="passo"><span class="n">4</span><div class="fb4"><p><b>Na tela que abriu:</b></p><ol><li>Toque em <b>Adicionar fotos</b> e escolha as fotos que você salvou.</li><li>No campo <b>Descrição</b>: segure o dedo e toque em <b>Colar</b>.</li><li>Preencha preço, quartos… (o quadro aqui embaixo copia para você).</li><li>Toque em <b>Avançar</b> e depois em <b>Publicar</b>.</li></ol><details><summary>Prefere usar o app do Facebook? Toque aqui</summary><ol><li>Toque no botão abaixo. Abre o Marketplace no app.</li><li>Lá em cima, toque na <b>sua foto redondinha</b>, ao lado da lupa:</li></ol><svg viewBox="0 0 320 70" role="img" aria-label="Topo do Marketplace: a sua foto fica ao lado da lupa" style="width:100%;max-width:340px;display:block;margin:6px 0 10px;border:1px solid var(--l);border-radius:12px;background:#fff"><text x="14" y="42" font-size="20" font-weight="700" fill="#111" font-family="system-ui,sans-serif">Marketplace</text><circle cx="196" cy="35" r="15" fill="#c9d3e0" stroke="#e11d48" stroke-width="4"/><text x="196" y="41" font-size="16" text-anchor="middle">👤</text><circle cx="240" cy="33" r="9" fill="none" stroke="#111" stroke-width="3"/><line x1="247" y1="40" x2="254" y2="47" stroke="#111" stroke-width="3"/><circle cx="290" cy="35" r="14" fill="none" stroke="#111" stroke-width="2.5"/><text x="290" y="40" font-size="16" text-anchor="middle" fill="#111">⋯</text><text x="196" y="67" font-size="11" text-anchor="middle" fill="#e11d48" font-weight="700" font-family="system-ui,sans-serif">TOQUE AQUI</text></svg><ol start="3"><li>Toque em <b>Criar anúncio</b> (ou <b>+ Vender</b>) › <b>Imóvel à venda ou para alugar</b>.</li><li>Depois é igual: fotos, Descrição › Colar, Publicar.</li></ol><button class="btn" data-a="app">📱 Abrir no app do Facebook</button></details></div></div>'
   +'<div class="passo"><span class="n">5</span><div class="fb4"><p><b>Mostrar para os seus amigos:</b></p><p>Abra o anúncio que você publicou e toque em:</p><p class="seq">Compartilhar › Compartilhar agora (Público)</p><p>Assim ele aparece no Feed do seu perfil para os seus amigos. Se pedir texto, segure o dedo › <b>Colar</b>.</p><p class="mut">O anúncio fica em: Marketplace › <b>Seu perfil</b> (ou Você) › <b>Seus anúncios</b>.</p></div></div>'
   +'</div>';
- h+='<details class="card"><summary>O Facebook pediu preço, quartos ou endereço? Toque aqui</summary><p class="mut" style="margin-top:8px">Toque no que precisar. Ele copia. Depois cole no Facebook.</p><div class="ficha">'
+ passos+='<details class="card"><summary>O Facebook pediu preço, quartos ou endereço? Toque aqui</summary><p class="mut" style="margin-top:8px">Toque no que precisar. Ele copia. Depois cole no Facebook.</p><div class="ficha">'
   +ficha(i).map(function(x,n){return'<button data-fi="'+n+'"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></button>'}).join("")
   +'</div></details>';
- h+='<div class="card"><div class="passo"><span class="n">6</span><div class="fb4"><p><b>Liberar espaço no celular:</b></p><ol><li>Abra o app <b>Arquivos</b> (ou <b>Meus Arquivos</b>) › <b>Downloads</b>.</li><li>Segure o dedo numa foto <b>FCOSTA-MKT</b> e marque as outras.</li><li>Toque na <b>Lixeira</b>.</li></ol><p class="mut">As fotos continuam guardadas aqui na Central. Para postar de novo, é só tocar em Salvar as fotos.</p></div></div>'
+ passos+='<div class="card"><div class="passo"><span class="n">6</span><div class="fb4"><p><b>Liberar espaço no celular:</b></p><ol><li>Abra o app <b>Arquivos</b> (ou <b>Meus Arquivos</b>) › <b>Downloads</b>.</li><li>Segure o dedo numa foto <b>FCOSTA-MKT</b> e marque as outras.</li><li>Toque na <b>Lixeira</b>.</li></ol><p class="mut">As fotos continuam guardadas aqui na Central. Para postar de novo, é só tocar em Salvar as fotos.</p></div></div>'
   +'<button class="btn ok" data-a="postei">✅ Já postei. Tirar da fila</button></div>';
+ if(noAr)h+='<div class="aviso" style="font-size:18px">⚠️ <b>Este imóvel já está no Marketplace</b> desde '+dt(primeira(i))+'.<br>Não poste de novo: o Facebook pode esconder anúncio repetido.<br>🔁 Você poderá <b>renovar</b> em '+faltam(i)+(faltam(i)===1?' dia.':' dias.')+'</div><details class="card"><summary>Tirei o anúncio do ar e quero postar de novo</summary><div style="margin-top:10px">'+passos+'</div></details><button class="btn" data-a="desfaz" style="margin-bottom:14px">↩️ Marquei por engano. Voltar para a fila</button>';
+ else if(renova)h+='<div class="card"><h2>🔁 Hora de renovar</h2><p>Este imóvel está no Marketplace desde '+dt(primeira(i))+'. <b>Não crie outro anúncio.</b> Renove o que já existe:</p><ol class="fb4" style="padding-left:22px"><li>Toque no botão abaixo.</li><li>Lá em cima, toque na <b>sua foto redondinha</b> › <b>Seus anúncios</b>.</li><li>Toque neste imóvel e depois em <b>Renovar</b>.</li></ol><button class="btn fb" data-a="app" style="margin-bottom:10px">📱 Abrir o Marketplace</button><button class="btn ok" data-a="renovei">✅ Renovei</button></div><details class="card"><summary>O anúncio sumiu do Facebook? Postar de novo</summary><div style="margin-top:10px">'+passos+'</div></details>';
+ else h+=passos;
  h+='<button class="btn" data-a="trocar">🏠 Voltar para a fila</button>';
  $("app").innerHTML=h}
 document.addEventListener("click",function(e){var t=e.target.closest("[data-im],[data-a],[data-fi]");if(!t)return;
@@ -178,7 +189,9 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-im],
  else if(a==="desc"){copiar(textoMkt(cur));t.classList.add("feito");t.textContent="✅ Texto copiado";toast("Texto copiado")}
  else if(a==="ir"){abrirForm()}
  else if(a==="app"){window.open(MKT,"_blank","noopener")}
- else if(a==="postei"){marca();toast("✅ Tirado da fila. Volta em 7 dias para renovar.");cur=null;render();window.scrollTo(0,0)}});
+ else if(a==="renovei"){marca("renovei");toast("✅ Renovado! Daqui a 7 dias renove de novo.");cur=null;render();window.scrollTo(0,0)}
+ else if(a==="desfaz"){desmarca();render()}
+ else if(a==="postei"){marca("postei");toast("✅ Tirado da fila. Volta em 7 dias para renovar.");cur=null;render();window.scrollTo(0,0)}});
 render();carregar();
 })();
 </script>
