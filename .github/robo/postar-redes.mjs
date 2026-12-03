@@ -4,7 +4,8 @@
 const DB = "https://fcosta2026-847c3-default-rtdb.firebaseio.com";
 const SITE = "https://fcostacorretor.com";
 const G = "https://graph.facebook.com/" + (process.env.META_VERSAO || "v27.0");
-const TOKEN = process.env.META_PAGE_TOKEN || "";
+const TOKENS = [process.env.META_PAGE_TOKEN, process.env.META_PAGE_TOKEN_2].filter(Boolean); // uma chave por Página
+let TOKEN = TOKENS[0] || "";
 const TESTE = process.env.SO_PREVIA === "sim" || !TOKEN;
 const CFG = { nome: "Sérgio Costa", creci: "CRECI-SP 294791-F", whats: "11993509109" };
 
@@ -60,6 +61,11 @@ async function main() {
   console.log("IMÓVEL DO DIA: " + i.codigo + " · " + i.titulo + "\nFOTOS:\n" + fotos.join("\n") + "\n\n===== FACEBOOK =====\n" + fb + "\n\n===== INSTAGRAM =====\n" + ig + "\n");
   if (TESTE) { console.log(TOKEN ? "Só prévia: nada foi postado." : "Sem a chave da Meta ainda: só prévia."); return }
 
+  let erros = 0;
+  for (const [n, tk] of TOKENS.entries()) { TOKEN = tk; try { await postar(fotos, fb, ig, n === 0) } catch (e) { erros++; console.error("❌ " + e.message) } }
+  if (erros) process.exit(1);
+}
+async function postar(fotos, fb, ig, comInsta) {  // Instagram só na 1ª Página (F Costa)
   const eu = await api("/me", { fields: "id,name,instagram_business_account" }, "GET");
   console.log("Página: " + eu.name);
   // Facebook: sobe as fotos sem publicar e depois faz um post único com todas
@@ -68,8 +74,9 @@ async function main() {
   const post = await api("/" + eu.id + "/feed", { message: fb, ...p });
   console.log("✅ Facebook postado: " + post.id);
   // Instagram: carrossel (ou foto única)
+  if (!comInsta) return;
   const igId = eu.instagram_business_account && eu.instagram_business_account.id;
-  if (!igId) { console.log("⚠️ Instagram não está ligado a esta Página. Só o Facebook foi postado."); return }
+  if (!igId) { console.log("ℹ️ Esta Página não tem Instagram ligado: só o Facebook."); return }
   let cont;
   if (fotos.length > 1) { const filhos = []; for (const u of fotos) filhos.push((await api("/" + igId + "/media", { image_url: u, is_carousel_item: "true" })).id);
     cont = (await api("/" + igId + "/media", { media_type: "CAROUSEL", children: filhos.join(","), caption: ig })).id }
