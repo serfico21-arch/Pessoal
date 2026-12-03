@@ -1,0 +1,29 @@
+name: Postar imóvel do dia (Facebook e Instagram)
+on:
+  schedule:
+    - cron: "30 11 * * *"   # todo dia às 8h30 (horário de Brasília)
+  workflow_dispatch:
+    inputs:
+      so_previa:
+        description: "Só mostrar a prévia, sem postar? (sim/nao)"
+        default: "sim"
+      imovel:
+        description: "Código de um imóvel específico (opcional, ex: FCV012)"
+        default: ""
+concurrency: postar-redes
+jobs:
+  postar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Postar
+        if: ${{ hashFiles('divulgar/PAUSADO') == '' }}
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          SO_PREVIA: ${{ github.event.inputs.so_previa || 'nao' }}
+          IMOVEL: ${{ github.event.inputs.imovel || '' }}
+        run: node .github/robo/postar-redes.mjs
