@@ -766,7 +766,7 @@ var t0=Date.now(),fim=function(){setTimeout(function(){a.style.opacity="0";setTi
     <p class="sh-passo">2 · A mensagem (pode mudar se quiser)</p>
     <textarea id="sh-texto" rows="3" aria-label="Mensagem"></textarea>
     <p class="sh-passo">3 · Toque onde quer compartilhar</p>
-    <button type="button" class="sh-todas" id="sh-todas"><i class="ti ti-rocket"></i><span><b>Postar em todas as redes</b><small id="sh-todas-tx">Toque e eu abro uma rede de cada vez</small></span></button>
+    <button type="button" class="sh-todas" id="sh-todas"><i class="ti ti-rocket"></i><span><b>Postar nas 3 redes</b><small id="sh-todas-tx">WhatsApp, Facebook e Instagram, um toque para cada</small></span></button>
     <p class="sh-ou">ou escolha uma rede:</p>
     <div class="sh-redes">
       <button type="button" data-rede-sh="whatsapp" style="--r:#25D366"><i class="ti ti-brand-whatsapp"></i>WhatsApp</button>
@@ -3184,13 +3184,13 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   caixa.addEventListener('change', function (e) { if (e.target.name === 'sh-pg') escolher(+e.target.value); });
   if (navigator.share) dlg.querySelector('.sh-mais').hidden = false;
   /* POSTAR EM TODAS: o navegador só deixa abrir UMA janela por toque, então cada toque abre a próxima rede */
-  var FILA = [['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X (Twitter)'], ['linkedin', 'LinkedIn'], ['telegram', 'Telegram']], passo = 0;
+  var FILA = [['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], passo = 0;
   var bTodas = document.getElementById('sh-todas'), tTodas = document.getElementById('sh-todas-tx'), tTit = bTodas.querySelector('b');
-  function zeraTodas() { passo = 0; tTit.textContent = 'Postar em todas as redes'; tTodas.textContent = 'Toque e eu abro uma rede de cada vez'; }
+  function zeraTodas() { passo = 0; tTit.textContent = 'Postar nas 3 redes'; tTodas.textContent = 'WhatsApp, Facebook e Instagram, um toque para cada'; }
   bTodas.addEventListener('click', function () {
     var r = FILA[passo]; dlg.querySelector('[data-rede-sh="' + r[0] + '"]').click(); passo++;
     if (passo < FILA.length) { tTit.textContent = 'Próxima: ' + FILA[passo][1]; tTodas.textContent = 'Postou no ' + r[1] + '? Toque para abrir a próxima (' + (passo + 1) + ' de ' + FILA.length + ')'; }
-    else { tTit.textContent = '✔ Pronto, todas abertas!'; tTodas.textContent = 'Toque para começar de novo'; passo = 0; }
+    else { tTit.textContent = '✔ Pronto, postado nas 3!'; tTodas.textContent = 'Toque para começar de novo'; passo = 0; }
   });
   caixa.addEventListener('change', zeraTodas);
   document.addEventListener('click', function (e) { if (e.target.closest('[data-open="compartilhar"]')) zeraTodas(); }, true);
