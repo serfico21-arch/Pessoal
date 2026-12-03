@@ -49,6 +49,31 @@ header p{margin:3px 0 0;opacity:.9;font-size:14px}
    A última simulação fica só neste aparelho. */
 (function(){
 
+  /* Unidades dos tabelões da Metrocasa: na Central vêm direto dos tabelões;
+     na página avulsa vêm da cópia guardada neste aparelho. */
+  function fxUnids(){
+    var L=[];
+    try{
+      if(typeof allUnits==='function'){
+        allUnits().forEach(function(x){if(x.d.brand.key!=='metrocasa'||x.preco==null)return;
+          L.push({emp:x.d.emp||'',nome:String(x.u.nome||''),desc:String(x.u.desc||''),preco:x.preco,renda:x.u.rendaMin||null,entrega:x.u.entrega||'',subiu:x.d.added||0});});
+        try{localStorage.setItem('fcosta_metro_unidades',JSON.stringify(L.slice(0,400)));}catch(e){}
+        return L;
+      }
+    }catch(e){}
+    try{L=JSON.parse(localStorage.getItem('fcosta_metro_unidades')||'[]')||[];}catch(e){L=[];}
+    return L;
+  }
+  /* meses de mensais e quantidade de anuais até a entrega (como nos folhetos:
+     mensais a partir do mês que vem até o mês da entrega; anuais em cada dezembro antes dela) */
+  function ateEntrega(ent){
+    var m=String(ent||'').match(/(\d{1,2})\/(\d{2,4})\s*$/);if(!m)return null;
+    var mes=+m[1],ano=+m[2];if(ano<100)ano+=2000;if(mes<1||mes>12)return null;
+    var h=new Date(),ini=h.getFullYear()*12+h.getMonth()+1,fim=ano*12+(mes-1);
+    var nm=fim-ini+1;if(nm<1)return null;
+    var na=0;for(var k=ini;k<fim;k++)if(k%12===11)na++;
+    return {nm:nm,na:na};
+  }
   function fxEsc(t){return String(t||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
   /* Exemplos tirados dos folhetos (valor = soma do fluxo do folheto) */
@@ -123,6 +148,11 @@ header p{margin:3px 0 0;opacity:.9;font-size:14px}
       +'<div class="fx-leg"><span class="cx"><i></i> Azul = Financiamento (Caixa e governo)</span><span class="mc"><i></i> Dourado = Fluxo (pago à Metrocasa)</span></div>'
       +'<div class="fg"><label class="lb">Começar de um folheto</label><select class="ip fx-mod" onchange="fxModelo(\''+cid+'\',this.value)">'+ops+'</select><div class="fx-mini" id="fx-ex-'+cid+'">'+fxEsc((MODELOS[s.modelo]||{}).ex||'')+'</div></div>'
       +'<div class="fx-sec">1. Cliente e imóvel</div>'
+      +(function(){var U=fxUnids();if(!U.length)return '<div class="fx-mini" style="margin-bottom:10px">Suba os tabelões da Metrocasa na Central para escolher a unidade aqui e o valor entrar sozinho.</div>';
+        var g={};U.forEach(function(u,i){(g[u.emp||'Geral']=g[u.emp||'Geral']||[]).push([u,i]);});
+        return '<div class="fg"><label class="lb">Unidade dos tabelões (preenche sozinho)</label><select class="ip fx-un" onchange="fxUnidade(\''+cid+'\',this.value)"><option value="">Escolha o empreendimento e a unidade…</option>'
+          +Object.keys(g).sort().map(function(e){return '<optgroup label="'+fxEsc(e)+'">'+g[e].map(function(x){var u=x[0];return '<option value="'+x[1]+'"'+(String(s.un)===String(x[1])?' selected':'')+'>'+fxEsc((u.nome+' '+(u.desc?'· '+u.desc:'')).slice(0,70))+' – '+rs(u.preco)+'</option>';}).join('')+'</optgroup>';}).join('')
+          +'</select><div class="fx-mini" id="fx-un-'+cid+'"></div></div>';})()
       +'<div class="fr2">'+f('renda','Renda familiar (R$)')+f('idade','Idade do mais velho','q','Muda o prazo do financiamento')+'</div>'
       +'<div class="fr2">'+f('valor','Valor do imóvel (R$)')+f('sinal','Sinal no ato (R$)','','Padrão Metrocasa: R$ 500')+'</div>'
       +'<div class="fx-box cx"><div class="fx-bt"><i class="fas fa-university"></i> 2. Financiamento – Caixa e governo</div>'
@@ -202,8 +232,17 @@ header p{margin:3px 0 0;opacity:.9;font-size:14px}
     if(s.auto&&(k==='renda'||k==='valor'||k==='idade'||k==='sinal')){estimar(s);autoValores(s);preencher(cid,k);}
     guardar();calc(cid);};
   window.fxEstimar=function(cid){var s=estado(cid);if(!num(s.renda)){alert('Digite a renda primeiro.');return;}s.auto=true;estimar(s);autoValores(s);guardar();preencher(cid);calc(cid);};
+  window.fxUnidade=function(cid,v){var U=fxUnids(),u=U[+v],s=estado(cid),info=document.getElementById('fx-un-'+cid);
+    if(v===''||!u){s.un='';guardar();if(info)info.textContent='';return;}
+    s.un=v;s.modelo='livre';s.valor=u.preco;
+    if(u.renda&&!num(s.renda))s.renda=u.renda;
+    var e=ateEntrega(u.entrega);if(e){s.nm=e.nm;s.na=e.na;}
+    s.auto=true;estimar(s);autoValores(s);guardar();preencher(cid);
+    var se=document.querySelector('#pan-flx-'+cid+' .fx-mod');if(se)se.value='livre';var ex=document.getElementById('fx-ex-'+cid);if(ex)ex.textContent='';var su=document.querySelector('#pan-flx-'+cid+' .fx-un');if(su)su.value=v;
+    if(info)info.innerHTML='Valor do tabelão: <b>'+rs(u.preco)+'</b>'+(u.entrega?' · entrega '+fxEsc(u.entrega):'')+(e?' · '+e.nm+' mensais e '+e.na+' anuais até a entrega':'')+(u.renda?' · renda mín. '+rs(u.renda):'');
+    calc(cid);};
   window.fxAuto=function(cid){var s=estado(cid);autoValores(s);guardar();preencher(cid);calc(cid);};
-  window.fxModelo=function(cid,k){var m=MODELOS[k];if(!m)return;var s={modelo:k,idade:(EST[cid]&&EST[cid].idade)||30,auto:k==='livre'};['renda','valor','fin','sub','sinal','nm','na','np','nq'].forEach(function(x){s[x]=m[x];});autoValores(s);EST[cid]=s;guardar();preencher(cid);var ex=document.getElementById('fx-ex-'+cid);if(ex)ex.textContent=m.ex||'';var pan=document.getElementById('pan-flx-'+cid),se=pan&&pan.querySelector('.fx-mod');if(se)se.value=k;calc(cid);};
+  window.fxModelo=function(cid,k){var m=MODELOS[k];if(!m)return;var s={modelo:k,idade:(EST[cid]&&EST[cid].idade)||30,auto:k==='livre'};['renda','valor','fin','sub','sinal','nm','na','np','nq'].forEach(function(x){s[x]=m[x];});autoValores(s);EST[cid]=s;guardar();preencher(cid);var ex=document.getElementById('fx-ex-'+cid);if(ex)ex.textContent=m.ex||'';var pan=document.getElementById('pan-flx-'+cid),se=pan&&pan.querySelector('.fx-mod');if(se)se.value=k;var su=pan&&pan.querySelector('.fx-un');if(su)su.value='';var inf=document.getElementById('fx-un-'+cid);if(inf)inf.textContent='';calc(cid);};
   window.fxCopiar=function(cid){
     var s=estado(cid),nm=num(s.nm),na=num(s.na),np=num(s.np),nq=num(s.nq),sd=saldo(s);
     var aPos=nq>0?(sd-nm*num(s.m)-na*num(s.a)-np*num(s.p))/nq:0;
@@ -258,6 +297,7 @@ header p{margin:3px 0 0;opacity:.9;font-size:14px}
     +'.fx-dicas ul{margin:10px 0 0 18px;padding:0;font-size:13.5px;line-height:1.5;color:var(--tx2)}.fx-dicas li{margin-bottom:6px}';
   css.textContent='.fx{--tx:#1c2733;--tx2:#4a5866;--tx3:#6b7785;--bg:#f4f6f9;--bg2:#eceff3;--borda:#e1e6ec;--borda2:#cfd7e0}.fx .fg{margin-bottom:12px}.fx .fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:599px){.fx .fr2{grid-template-columns:1fr}}.fx .lb{display:block;font-size:12px;font-weight:700;color:var(--tx2);margin-bottom:5px}.fx .ip{width:100%;box-sizing:border-box;padding:12px;border:1.5px solid var(--borda2);border-radius:10px;font-size:16px;background:#fff;color:var(--tx);font-family:inherit}'+css.textContent;
   css.id='fxm-css';
+  var _tSalva=null;window.fxUnidsSalva=function(){clearTimeout(_tSalva);_tSalva=setTimeout(function(){try{fxUnids();}catch(e){}},1500);};
   window.fxmRender=function(host){if(!document.getElementById('fxm-css'))document.head.appendChild(css);host.insertAdjacentHTML('beforeend',painel({id:'mc'},true));calc('mc');};
 
 })();
