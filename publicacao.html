@@ -81,7 +81,7 @@ summary{cursor:pointer;font-weight:700;padding:8px 0;font-size:18px}
 .wrapmeta{max-width:860px;margin:0 auto;padding:10px 16px 0}
 .wrapmeta .dica{margin:0;text-align:center;font-weight:700}
 .b3{display:flex;align-items:center;justify-content:center;width:100%;min-height:72px;padding:14px 16px;border-radius:16px;border:0;color:#fff;font:700 19px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
-.b3.bs{background:#0b2e6b}.b3.ms{background:var(--fb)}.b3.zp{background:var(--wa)}
+.b3.bs{background:#0b2e6b}.b3.dz{background:linear-gradient(135deg,#E8D3A2,#C9A96E);color:#0C0C0C}.b3.st{background:#128C7E}.b3.rl{background:#7a2fd0}.b3.ms{background:var(--fb)}.b3.zp{background:var(--wa)}
 .n3{margin:8px 2px 18px;font-size:15px;color:var(--m)}
 </style>
 </head>
@@ -155,7 +155,7 @@ function achaFotos(d){var out=[];function add(u){if(typeof u==="string"&&/^https
  add(d.fotoDestaque);arr(d.fotos).forEach(function(f){if(typeof f==="string")add(f);else if(f&&typeof f==="object")add(f.url||f.src)});["foto","imagem","capa"].forEach(function(k){add(d[k])});return out}
 function cloud(u,w){return(u&&u.indexOf("res.cloudinary.com")>-1&&u.indexOf("/upload/")>-1)?u.replace("/upload/","/upload/f_jpg,q_auto,w_"+w+"/"):u}
 function norm(id,d){var st=d.status||"venda";var slug=String(d.slug||"").replace(/^\/+|\/+$/g,"");
- return{id:id,codigo:d.codigo||"",titulo:d.titulo||"Imóvel",status:st,tipo:d.tipo||"",preco:d.preco||"",area:d.area||"",terreno:d.areaTotal||d.area_total||d.areaTerreno||d.area_terreno||d.terreno||"",construida:d.areaConstruida||d.area_construida||d.construida||d.areaUtil||"",quartos:+d.quartos||0,banheiros:+d.banheiros||0,vagas:+d.vagas||0,bairro:d.bairro||"",cidade:d.cidade||"",descricao:String(d.descricao||"").trim(),fotos:achaFotos(d),destaque:!!d.destaque,atualizado:d.atualizado||"",
+ return{id:id,codigo:d.codigo||"",titulo:d.titulo||"Imóvel",status:st,tipo:d.tipo||"",preco:d.preco||"",area:d.area||"",terreno:d.areaTotal||d.area_total||d.areaTerreno||d.area_terreno||d.terreno||"",construida:d.areaConstruida||d.area_construida||d.construida||d.areaUtil||"",quartos:+d.quartos||0,banheiros:+d.banheiros||0,vagas:+d.vagas||0,bairro:d.bairro||"",cidade:d.cidade||"",descricao:String(d.descricao||"").trim(),fotos:achaFotos(d),video:[d.tourMp4,d.videoMp4].filter(function(v){return typeof v==="string"&&/^https?:\/\//.test(v)})[0]||"",destaque:!!d.destaque,atualizado:d.atualizado||"",
   link:/^[a-z0-9-]+$/i.test(slug)?SITE+"/"+slug+"/":SITE+"/imovel?id="+encodeURIComponent(id)}}
 function carregar(manual,cb){window.syncMsg="🔄 Buscando imóveis do Painel ADM…";$("st").textContent=window.syncMsg;
  fetch(DB+"/fcosta_imoveis.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){
@@ -251,13 +251,37 @@ function acaoRede(k){var r=redes().filter(function(x){return x.k===k})[0];if(!r)
 
 /* ===== DIVULGAR: 3 botões (Meta Business Suite, Messenger e WhatsApp). Sem robô, sem App, sem login. ===== */
 function linkWa(){return"https://wa.me/?text="+encodeURIComponent(tx("wa",S.v))}
-function telaSimples(){var i=cur,h='<div class="card" style="border:3px solid var(--ok)">';
+/* ===== JEITO MAIS SIMPLES (03/12/2026): 3 redes, Stories/Status com foto e Reels com o vídeo do tour ===== */
+var TRES=[["wa","🟢","WhatsApp"],["fb","📘","Facebook"],["ig","📸","Instagram"]];
+function tresPos(){return S.pos["tres|"+(cur?cur.id:"")]||0}
+function telaFacil(){var i=cur,p=tresPos(),h='<div class="card" style="border:3px solid #C9A96E"><h2>⭐ Divulgar este imóvel</h2>';
+ h+='<button class="b3 dz" data-a="tres">'+(p>=TRES.length?'✔ Postado nas 3 redes! Tocar para começar de novo':(p?'Próxima: '+TRES[p][1]+' '+TRES[p][2]+' ('+(p+1)+' de 3)':'Postar nas 3 redes'))+'</button>';
+ h+='<p class="n3">'+(p&&p<TRES.length?'Postou no '+TRES[p-1][2]+'? Toque para abrir a próxima.':'WhatsApp, Facebook e Instagram: um toque para cada. O texto e o link vão prontos.')+'</p>';
+ h+='<button class="b3 st" data-a="story">Postar nos Stories e Status</button>';
+ h+='<p class="n3">'+(CELULAR?'Vai com as fotos do imóvel. Escolha WhatsApp &gt; Meu status, ou o Story do Instagram ou do Facebook.':'No computador: baixa as fotos e copia o texto, para você postar pelo celular.')+'</p>';
+ if(i.video){h+='<button class="b3 rl" data-a="reels">Reels, TikTok e Shorts: baixar o vídeo do tour</button>';
+  h+='<p class="n3" style="margin-bottom:0">Baixa o vídeo e copia o texto. Abra o Reels, TikTok ou Shorts, escolha o vídeo e cole o texto.</p>'}
+ else h+='<p class="n3" style="margin-bottom:0">🎬 Este imóvel ainda não tem vídeo do tour para Reels.</p>';
+ return h+'</div>'}
+function acaoTres(){var p=tresPos();if(p>=TRES.length)p=0;var k=TRES[p][0],t;
+ if(k==="wa"){t=tx("wa",S.v);window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank","noopener")}
+ else if(k==="fb"){t=tx("fb",S.v);copiar(t);window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(lk(cur,"facebook")),"_blank","noopener");toast("Texto copiado! No Facebook, cole na caixa do post.")}
+ else{t=tx("ig",S.v);copiar(t);if(CELULAR&&fotosProntas.length&&navigator.canShare&&navigator.canShare({files:fotosProntas})){navigator.share({files:fotosProntas,text:t}).catch(function(){})}else window.open("https://www.instagram.com/","_blank","noopener");toast("Texto copiado! No Instagram, cole na legenda.")}
+ marca(TRES[p][2]);S.pos["tres|"+cur.id]=p+1;save();setTimeout(render,120)}
+function acaoStory(){var t=tx("wa",S.v);copiar(t);
+ if(fotosProntas.length&&navigator.canShare&&navigator.canShare({files:fotosProntas})){navigator.share({files:fotosProntas,text:t}).catch(function(){});toast("Escolha WhatsApp > Meu status, ou Story. O texto já está copiado.")}
+ else{baixarFotos();toast("Fotos baixando e texto copiado. Poste no Status ou Story pelo celular.")}
+ marca("Stories e Status")}
+function acaoReels(){var v=cur.video;if(!v)return;copiar(tx("ig",S.v));toast("Baixando o vídeo… O texto já está copiado.");
+ fetch(v).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(cur.codigo||"imovel")+"-tour.mp4";document.body.appendChild(a);a.click();a.remove();toast("✔ Vídeo baixado! Abra o Reels, TikTok ou Shorts e escolha o vídeo.")})
+  .catch(function(){window.open(v,"_blank","noopener");toast("O vídeo abriu numa aba: segure o dedo nele e escolha Baixar.")});marca("Reels")}
+function telaSimples(){var i=cur,h=telaFacil()+'<details><summary>Meta Business Suite, Messenger e WhatsApp</summary><div class="card" style="border:3px solid var(--ok)">';
  h+='<a class="b3 bs" data-canal="Meta Business Suite" href="https://business.facebook.com/" target="_blank" rel="noopener">Postar no Facebook + Instagram via Meta Business Suite</a>';
  h+='<p class="n3">Abre o Meta Business Suite oficial. Lá você posta 1 vez e vai para o Feed e Story do Facebook e do Instagram juntos.</p>';
  h+='<a class="b3 ms" data-canal="Messenger" href="fb-messenger://share?link='+encodeURIComponent(lk(i,"messenger"))+'" rel="noopener">Compartilhar no Messenger do Facebook</a>';
  h+='<p class="n3">Abre o Messenger para mandar o imóvel para seus contatos.</p>';
  h+='<a class="b3 zp" data-canal="WhatsApp" href="'+esc(linkWa())+'" target="_blank" rel="noopener">Compartilhar no WhatsApp</a>';
- h+='<p class="n3" style="margin-bottom:0">Abre o WhatsApp para mandar para Status e grupos.</p></div>';
+ h+='<p class="n3" style="margin-bottom:0">Abre o WhatsApp para mandar para Status e grupos.</p></div></details>';
  return h}
 
 /* ===== DIVULGAR EM TUDO: um botão só, que vai passando de rede em rede =====
@@ -303,6 +327,8 @@ function abreItem(tipo,idx){var it=S.listas[tipo][idx];if(!it)return;var r={fb:"
 
 /* ===== Telas ===== */
 function telaDivulgar(){var h="";
+ if(!cur&&IM.length){var dd=IM[Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%IM.length],fd=dd.fotos[0];
+  h+='<div class="card" style="border:3px solid #C9A96E"><h2>⭐ Imóvel do dia</h2><p class="mut">A Central escolhe um imóvel por dia, revezando. Divulgue este hoje:</p><button class="imv" data-im="'+esc(dd.id)+'">'+(fd?'<img src="'+esc(cloud(fd,300))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(dd.titulo)+'</b><span>'+esc(dd.codigo)+' · '+esc(onde(dd))+' · '+esc(preco(dd))+'</span></div></button><button class="b3 dz" data-im="'+esc(dd.id)+'" style="margin-top:10px">Divulgar o imóvel do dia</button></div>'}
  if(!cur){h+='<div class="card"><h2>1. Qual imóvel você quer divulgar?</h2><input id="busca" type="search" placeholder="Buscar por código, bairro ou título" value="'+esc(window._q||"")+'"><div id="lista" style="margin-top:10px">'+listaIm()+'</div></div>';return h}
  var i=cur,f=i.fotos[0];
  h+='<div class="card"><div class="imv sel" style="cursor:default">'+(f?'<img src="'+esc(cloud(f,300))+'" alt="">':'<div class="ph"></div>')+'<div><b>'+esc(i.titulo)+'</b><span>'+esc(i.codigo)+' · '+esc(onde(i))+' · '+esc(preco(i))+'</span></div></div><div class="row"><button class="btn" data-a="trocar">↩️ Trocar imóvel</button><a class="btn" href="'+esc(i.link)+'" target="_blank" rel="noopener">🔗 Ver no site</a></div></div>';
@@ -384,6 +410,9 @@ document.addEventListener("click",function(e){var t=e.target.closest("[data-tab]
  else if(a==="copiar"){copiar(txtAtual());toast("Texto copiado!")}
  else if(a==="outro"){S.v++;ED="";save();render()}
  else if(a==="share")compartilhar("fb");
+ else if(a==="tres")acaoTres();
+ else if(a==="story")acaoStory();
+ else if(a==="reels")acaoReels();
  else if(a==="fotos")baixarFotos();
  else if(a==="irlis"){tab="lis";render();window.scrollTo(0,0)}
  else if(a==="prox"){setPos(lt,pos(lt)+1);render()}
