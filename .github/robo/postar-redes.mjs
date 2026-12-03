@@ -3,7 +3,7 @@
 // A chave da Meta fica só no cofre do GitHub (secret META_PAGE_TOKEN), nunca aqui.
 const DB = "https://fcosta2026-847c3-default-rtdb.firebaseio.com";
 const SITE = "https://fcostacorretor.com";
-const G = "https://graph.facebook.com/" + (process.env.META_VERSAO || "v23.0");
+const G = "https://graph.facebook.com/" + (process.env.META_VERSAO || "v27.0");
 const TOKEN = process.env.META_PAGE_TOKEN || "";
 const TESTE = process.env.SO_PREVIA === "sim" || !TOKEN;
 const CFG = { nome: "Sérgio Costa", creci: "CRECI-SP 294791-F", whats: "11993509109" };
