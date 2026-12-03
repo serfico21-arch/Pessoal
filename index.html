@@ -50,7 +50,7 @@
 <script src="aniversarios-igreja.js"></script>
 <script>try{document.documentElement.setAttribute('data-theme',JSON.parse(localStorage.getItem('painel_tema2'))||'light')}catch(e){}</script>
 <script>/* VERSÃO DA CENTRAL: a cada atualização do arquivo, aumente SÓ este número (ex.: 10 → 11). Ele aparece grande na tela inicial e também dispara a limpeza de cache nos aparelhos. */
-window.VERSAO_CENTRAL={n:24,d:'03/12/2026'};</script>
+window.VERSAO_CENTRAL={n:25,d:'03/12/2026'};</script>
 <style>
 :root{--bg:#1f2a3d;--card:#283550;--card2:#2e3c5b;--line:rgba(255,255,255,.13);--tx:#eef2fa;--texto-muted:#b3bfd6;--tx2:#d3dcef;--in:#1d283b;--inb:rgba(255,255,255,.2);--okbg:rgba(111,216,174,.12);--brand:#8ab4ff;--onbrand:#10203f;--cy:#6fd6e8;--em:#6fd8ae;--am:#f4cd7a;--vi:#bba8f5;--ro:#f5949f;--sk:#86b8f7;--or:#f6aa6c;--ac:var(--brand);--dock:92px;--hh:64px}
 [data-theme=light]{--bg:#f2f5fa;--card:#fff;--card2:#fff;--line:rgba(30,41,59,.1);--tx:#1e293b;--texto-muted:#64748b;--tx2:#334155;--in:#f3f6fb;--inb:rgba(30,41,59,.16);--okbg:#ecf8f2;--brand:#4c7ef3;--onbrand:#fff;--cy:#2aa6bd;--em:#2fa37a;--am:#d99a1c;--vi:#8b6fe0;--ro:#e0607a;--sk:#4c8df0;--or:#e8863a}
@@ -625,6 +625,8 @@ button.destaque{width:100%;font:inherit;text-align:left;cursor:pointer}
 .sh-mais{width:100%;justify-content:center;margin-top:10px}
 .sh-todas{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;border-radius:14px;border:0;background:linear-gradient(135deg,#E8D3A2,#C9A96E);color:#0C0C0C;font:700 16px 'DM Sans',sans-serif;cursor:pointer;text-align:left}
 .sh-todas i{font-size:28px}.sh-todas b{display:block;font-size:17px}.sh-todas small{display:block;font-weight:600;font-size:14px;opacity:.85}
+.sh-status{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:10px;padding:10px 16px;border-radius:14px;border:1px solid #25D366;background:color-mix(in srgb,#25D366 12%,var(--card));color:var(--tx);font:700 16px 'DM Sans',sans-serif;cursor:pointer;text-align:left}
+.sh-status i{font-size:28px;color:#25D366}.sh-status b{display:block;font-size:17px}.sh-status small{display:block;font-weight:600;font-size:14px;color:var(--texto-muted)}
 .sh-ou{margin:12px 0 6px;font-size:14px;color:var(--texto-muted)}
 .sh-aviso{min-height:22px;margin-top:10px;font-weight:700;font-size:15px;color:var(--em)}
 FIM DAS MELHORIAS DE LEITURA
@@ -767,6 +769,7 @@ var t0=Date.now(),fim=function(){setTimeout(function(){a.style.opacity="0";setTi
     <textarea id="sh-texto" rows="3" aria-label="Mensagem"></textarea>
     <p class="sh-passo">3 · Toque onde quer compartilhar</p>
     <button type="button" class="sh-todas" id="sh-todas"><i class="ti ti-rocket"></i><span><b>Postar nas 3 redes</b><small id="sh-todas-tx">WhatsApp, Facebook e Instagram, um toque para cada</small></span></button>
+    <button type="button" class="sh-status" id="sh-status"><i class="ti ti-circle-dashed"></i><span><b>Postar no Status do WhatsApp</b><small>Vai com a imagem, a mensagem e o link</small></span></button>
     <p class="sh-ou">ou escolha uma rede:</p>
     <div class="sh-redes">
       <button type="button" data-rede-sh="whatsapp" style="--r:#25D366"><i class="ti ti-brand-whatsapp"></i>WhatsApp</button>
@@ -3124,14 +3127,15 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 (function () {
   var BASE = 'https://serfico21-arch.github.io/Pessoal/';
   var PAGINAS_SHARE = [
-    { n: 'Anuncie seu imóvel', d: 'Formulário para o dono que quer vender', u: 'https://fcostacorretor.com/anuncie/?v=3', v: 'fcostacorretor.com/anuncie', f: 'icone',
+    { n: 'Anuncie seu imóvel', d: 'Formulário para o dono que quer vender', u: 'https://fcostacorretor.com/anuncie/?v=3', v: 'fcostacorretor.com/anuncie', f: 'icone', s: 'https://fcostacorretor.com/anuncie/og.jpg?v=3',
       m: 'Quer vender seu imóvel? 🏠 Venda com segurança, com quem entende. Toque no link abaixo e preencha o formulário com os dados, o valor e as fotos. Sem compromisso. Sérgio Costa, corretor CRECI-SP 294791-F e avaliador CNAI 52708. 👇' },
-    { n: 'Imóveis à venda', d: 'Sua vitrine de imóveis para o cliente', u: BASE + 'portfolio-fcosta.html?v=2', v: 'Vitrine FCosta', f: 'imoveis',
+    { n: 'Imóveis à venda', d: 'Sua vitrine de imóveis para o cliente', u: BASE + 'portfolio-fcosta.html?v=2', v: 'Vitrine FCosta', f: 'imoveis', s: BASE + 'og-vitrine.jpg?v=1',
       m: 'Veja os imóveis que tenho à venda. Sérgio Costa, corretor de imóveis, CRECI-SP 294791-F.' },
-    { n: 'Site FCosta', d: 'A página inicial do seu site', u: 'https://fcostacorretor.com/', f: 'icone',
+    { n: 'Site FCosta', d: 'A página inicial do seu site', u: 'https://fcostacorretor.com/', f: 'icone', s: 'https://fcostacorretor.com/og-fcosta.jpg?v=3',
       m: 'Conheça o site da FCosta Corretor de Imóveis.' }
   ];
   var dlg = document.getElementById('dlg-compartilhar'); if (!dlg) return;
+  var stImg = {};
   var caixa = document.getElementById('sh-paginas'), texto = document.getElementById('sh-texto'), aviso = document.getElementById('sh-aviso'), atual = 0;
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   caixa.innerHTML = PAGINAS_SHARE.map(function (p, i) {
@@ -3173,7 +3177,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     var d = { files: fs, text: tudo }; if (!navigator.canShare(d)) return false;
     navigator.share(d).catch(function () {}); return true;
   }
-  function escolher(i) { atual = i; texto.value = PAGINAS_SHARE[i].m; aviso.textContent = msgFotos(i); prepara(i); }
+  function escolher(i) { atual = i; texto.value = PAGINAS_SHARE[i].m; aviso.textContent = msgFotos(i); prepara(i); if (typeof preparaStatus === 'function') preparaStatus(i); }
   escolher(0);
   /* Botão com data-sh-pg: já abre na página certa (ex.: Captação) */
   document.addEventListener('click', function (e) {
@@ -3183,6 +3187,25 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   }, true);
   caixa.addEventListener('change', function (e) { if (e.target.name === 'sh-pg') escolher(+e.target.value); });
   if (navigator.share) dlg.querySelector('.sh-mais').hidden = false;
+  /* STATUS DO WHATSAPP: não existe link direto para o Status. No celular abre o compartilhar com a IMAGEM
+     + mensagem + link (escolher WhatsApp > Meu status). No computador baixa a imagem e copia o texto. */
+  function preparaStatus(i) {
+    var u = PAGINAS_SHARE[i].s; if (!u || stImg[i]) return;
+    stImg[i] = 'carregando'; blobFile(u, 'fcosta-status').then(function (f) { stImg[i] = f || null; });
+  }
+  document.getElementById('sh-status').addEventListener('click', function () {
+    var p = PAGINAS_SHARE[atual], tudo = texto.value.trim() + '\n' + p.u, f = stImg[atual];
+    if (f && f !== 'carregando' && navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f], text: tudo }).catch(function () {});
+      copiar(tudo, 'Escolha WhatsApp e depois "Meu status". Se a mensagem não aparecer, é só colar: ela já está copiada.'); return;
+    }
+    var okSt = '✔ Imagem baixada e mensagem copiada. No celular: WhatsApp > Status > escolha a imagem e cole a mensagem.';
+    copiar(tudo, okSt);
+    var a = document.createElement('a'); a.href = p.s; a.download = 'fcosta-status.jpg'; a.target = '_blank'; a.rel = 'noopener';
+    if (f && f !== 'carregando') { a.href = URL.createObjectURL(f); a.removeAttribute('target'); }
+    document.body.appendChild(a); a.click(); a.remove();
+    aviso.textContent = okSt;
+  });
   /* POSTAR EM TODAS: o navegador só deixa abrir UMA janela por toque, então cada toque abre a próxima rede */
   var FILA = [['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['instagram', 'Instagram']], passo = 0;
   var bTodas = document.getElementById('sh-todas'), tTodas = document.getElementById('sh-todas-tx'), tTit = bTodas.querySelector('b');
