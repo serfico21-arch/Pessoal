@@ -50,7 +50,7 @@
 <script src="aniversarios-igreja.js"></script>
 <script>try{document.documentElement.setAttribute('data-theme',JSON.parse(localStorage.getItem('painel_tema2'))||'light')}catch(e){}</script>
 <script>/* VERSÃO DA CENTRAL: a cada atualização do arquivo, aumente SÓ este número (ex.: 10 → 11). Ele aparece grande na tela inicial e também dispara a limpeza de cache nos aparelhos. */
-window.VERSAO_CENTRAL={n:18,d:'02/12/2026'};</script>
+window.VERSAO_CENTRAL={n:19,d:'03/12/2026'};</script>
 <style>
 :root{--bg:#1f2a3d;--card:#283550;--card2:#2e3c5b;--line:rgba(255,255,255,.13);--tx:#eef2fa;--texto-muted:#b3bfd6;--tx2:#d3dcef;--in:#1d283b;--inb:rgba(255,255,255,.2);--okbg:rgba(111,216,174,.12);--brand:#8ab4ff;--onbrand:#10203f;--cy:#6fd6e8;--em:#6fd8ae;--am:#f4cd7a;--vi:#bba8f5;--ro:#f5949f;--sk:#86b8f7;--or:#f6aa6c;--ac:var(--brand);--dock:92px;--hh:64px}
 [data-theme=light]{--bg:#f2f5fa;--card:#fff;--card2:#fff;--line:rgba(30,41,59,.1);--tx:#1e293b;--texto-muted:#64748b;--tx2:#334155;--in:#f3f6fb;--inb:rgba(30,41,59,.16);--okbg:#ecf8f2;--brand:#4c7ef3;--onbrand:#fff;--cy:#2aa6bd;--em:#2fa37a;--am:#d99a1c;--vi:#8b6fe0;--ro:#e0607a;--sk:#4c8df0;--or:#e8863a}
@@ -614,6 +614,7 @@ button.destaque{width:100%;font:inherit;text-align:left;cursor:pointer}
 .sh-paginas{display:grid;gap:8px}
 .sh-paginas label{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:var(--in);font-size:15px;font-weight:600;cursor:pointer}
 .sh-paginas label small{display:block;font-weight:500;font-size:13px;color:var(--texto-muted)}
+.sh-paginas .sh-link{display:inline-block;margin-top:3px;font-weight:600;font-size:13px;color:var(--sk);text-decoration:underline;word-break:break-all}
 .sh-paginas input{width:22px;height:22px;flex:none;accent-color:var(--sk)}
 .sh-paginas label:has(input:checked){border-color:var(--sk);background:color-mix(in srgb,var(--sk) 12%,var(--card))}
 #sh-texto{width:100%;min-height:84px;padding:12px;border-radius:12px;border:1px solid var(--inb);background:var(--in);color:var(--tx);font:15px/1.4 'DM Sans',sans-serif;resize:vertical}
@@ -3121,18 +3122,18 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 (function () {
   var BASE = 'https://serfico21-arch.github.io/Pessoal/';
   var PAGINAS_SHARE = [
-    { n: 'Anuncie seu imóvel', d: 'Página para o dono do imóvel mandar os dados', u: BASE + 'captacao-fcosta.html', f: 'icone',
+    { n: 'Anuncie seu imóvel', d: 'Formulário do dono: dados, valor e fotos vão para o seu WhatsApp', u: 'https://fcostacorretor.com/anuncie/', f: 'icone',
       m: 'Quer vender ou alugar seu imóvel? 🏠 Preencha em 3 minutos, tire as fotos de cada cômodo e me mande pelo WhatsApp. Sérgio Costa, corretor de imóveis, CRECI-SP 294791-F. Toque no link abaixo 👇' },
-    { n: 'Imóveis à venda', d: 'Minha vitrine de imóveis para o cliente', u: BASE + 'portfolio-fcosta.html', f: 'imoveis',
+    { n: 'Imóveis à venda', d: 'Sua vitrine de imóveis para o cliente', u: BASE + 'portfolio-fcosta.html', v: 'Vitrine FCosta', f: 'imoveis',
       m: 'Veja os imóveis que tenho à venda. Sérgio Costa, corretor de imóveis, CRECI-SP 294791-F.' },
-    { n: 'Site FCosta', d: 'fcostacorretor.com', u: 'https://fcostacorretor.com', f: 'icone',
+    { n: 'Site FCosta', d: 'A página inicial do seu site', u: 'https://fcostacorretor.com/', f: 'icone',
       m: 'Conheça o site da FCosta Corretor de Imóveis.' }
   ];
   var dlg = document.getElementById('dlg-compartilhar'); if (!dlg) return;
   var caixa = document.getElementById('sh-paginas'), texto = document.getElementById('sh-texto'), aviso = document.getElementById('sh-aviso'), atual = 0;
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   caixa.innerHTML = PAGINAS_SHARE.map(function (p, i) {
-    return '<label><input type="radio" name="sh-pg" value="' + i + '"' + (i ? '' : ' checked') + '><span>' + esc(p.n) + '<small>' + esc(p.d) + '</small></span></label>';
+    return '<label><input type="radio" name="sh-pg" value="' + i + '"' + (i ? '' : ' checked') + '><span>' + esc(p.n) + '<small>' + esc(p.d) + '</small><a class="sh-link" href="' + esc(p.u) + '" target="_blank" rel="noopener">' + esc(p.v || p.u.replace(/^https:\/\//, '').replace(/\/$/, '')) + ' · conferir</a></span></label>';
   }).join('');
   /* ----- Imagens que vão junto (o link sozinho só mostra imagem se a página tiver og:image) -----
      Captação e Site: o ícone da FCosta. Imóveis à venda: a foto de capa de até 4 imóveis do site. */
@@ -3190,7 +3191,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     var b = e.target.closest('[data-rede-sh]'); if (!b) return;
     var p = PAGINAS_SHARE[atual], u = p.u, m = texto.value.trim(), e1 = encodeURIComponent(u), em = encodeURIComponent(m), tudo = m + '\n' + u;
     switch (b.getAttribute('data-rede-sh')) {
-      case 'whatsapp': if (comFotos(tudo)) break; abrir('https://wa.me/?text=' + encodeURIComponent(tudo)); break;
+      case 'whatsapp': abrir('https://wa.me/?text=' + encodeURIComponent(tudo)); break;
       case 'facebook': abrir('https://www.facebook.com/sharer/sharer.php?u=' + e1); break;
       case 'telegram': abrir('https://t.me/share/url?url=' + e1 + '&text=' + em); break;
       case 'x': abrir('https://twitter.com/intent/tweet?text=' + em + '&url=' + e1); break;
