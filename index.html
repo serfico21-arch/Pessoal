@@ -50,7 +50,7 @@
 <script src="aniversarios-igreja.js"></script>
 <script>try{document.documentElement.setAttribute('data-theme',JSON.parse(localStorage.getItem('painel_tema2'))||'light')}catch(e){}</script>
 <script>/* VERSÃO DA CENTRAL: a cada atualização do arquivo, aumente SÓ este número (ex.: 10 → 11). Ele aparece grande na tela inicial e também dispara a limpeza de cache nos aparelhos. */
-window.VERSAO_CENTRAL={n:21,d:'03/12/2026'};</script>
+window.VERSAO_CENTRAL={n:22,d:'03/12/2026'};</script>
 <style>
 :root{--bg:#1f2a3d;--card:#283550;--card2:#2e3c5b;--line:rgba(255,255,255,.13);--tx:#eef2fa;--texto-muted:#b3bfd6;--tx2:#d3dcef;--in:#1d283b;--inb:rgba(255,255,255,.2);--okbg:rgba(111,216,174,.12);--brand:#8ab4ff;--onbrand:#10203f;--cy:#6fd6e8;--em:#6fd8ae;--am:#f4cd7a;--vi:#bba8f5;--ro:#f5949f;--sk:#86b8f7;--or:#f6aa6c;--ac:var(--brand);--dock:92px;--hh:64px}
 [data-theme=light]{--bg:#f2f5fa;--card:#fff;--card2:#fff;--line:rgba(30,41,59,.1);--tx:#1e293b;--texto-muted:#64748b;--tx2:#334155;--in:#f3f6fb;--inb:rgba(30,41,59,.16);--okbg:#ecf8f2;--brand:#4c7ef3;--onbrand:#fff;--cy:#2aa6bd;--em:#2fa37a;--am:#d99a1c;--vi:#8b6fe0;--ro:#e0607a;--sk:#4c8df0;--or:#e8863a}
@@ -623,6 +623,9 @@ button.destaque{width:100%;font:inherit;text-align:left;cursor:pointer}
 .sh-redes button i,.sh-mais i{font-size:24px;color:var(--r,var(--sk))}
 [data-theme=dark] .sh-redes [data-rede-sh=x] i{color:#fff}
 .sh-mais{width:100%;justify-content:center;margin-top:10px}
+.sh-todas{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;border-radius:14px;border:0;background:linear-gradient(135deg,#E8D3A2,#C9A96E);color:#0C0C0C;font:700 16px 'DM Sans',sans-serif;cursor:pointer;text-align:left}
+.sh-todas i{font-size:28px}.sh-todas b{display:block;font-size:17px}.sh-todas small{display:block;font-weight:600;font-size:14px;opacity:.85}
+.sh-ou{margin:12px 0 6px;font-size:14px;color:var(--texto-muted)}
 .sh-aviso{min-height:22px;margin-top:10px;font-weight:700;font-size:15px;color:var(--em)}
 FIM DAS MELHORIAS DE LEITURA
 
@@ -763,6 +766,8 @@ var t0=Date.now(),fim=function(){setTimeout(function(){a.style.opacity="0";setTi
     <p class="sh-passo">2 · A mensagem (pode mudar se quiser)</p>
     <textarea id="sh-texto" rows="3" aria-label="Mensagem"></textarea>
     <p class="sh-passo">3 · Toque onde quer compartilhar</p>
+    <button type="button" class="sh-todas" id="sh-todas"><i class="ti ti-rocket"></i><span><b>Postar em todas as redes</b><small id="sh-todas-tx">Toque e eu abro uma rede de cada vez</small></span></button>
+    <p class="sh-ou">ou escolha uma rede:</p>
     <div class="sh-redes">
       <button type="button" data-rede-sh="whatsapp" style="--r:#25D366"><i class="ti ti-brand-whatsapp"></i>WhatsApp</button>
       <button type="button" data-rede-sh="facebook" style="--r:#1877F2"><i class="ti ti-brand-facebook"></i>Facebook</button>
@@ -3178,6 +3183,17 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   }, true);
   caixa.addEventListener('change', function (e) { if (e.target.name === 'sh-pg') escolher(+e.target.value); });
   if (navigator.share) dlg.querySelector('.sh-mais').hidden = false;
+  /* POSTAR EM TODAS: o navegador só deixa abrir UMA janela por toque, então cada toque abre a próxima rede */
+  var FILA = [['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X (Twitter)'], ['linkedin', 'LinkedIn'], ['telegram', 'Telegram']], passo = 0;
+  var bTodas = document.getElementById('sh-todas'), tTodas = document.getElementById('sh-todas-tx'), tTit = bTodas.querySelector('b');
+  function zeraTodas() { passo = 0; tTit.textContent = 'Postar em todas as redes'; tTodas.textContent = 'Toque e eu abro uma rede de cada vez'; }
+  bTodas.addEventListener('click', function () {
+    var r = FILA[passo]; dlg.querySelector('[data-rede-sh="' + r[0] + '"]').click(); passo++;
+    if (passo < FILA.length) { tTit.textContent = 'Próxima: ' + FILA[passo][1]; tTodas.textContent = 'Postou no ' + r[1] + '? Toque para abrir a próxima (' + (passo + 1) + ' de ' + FILA.length + ')'; }
+    else { tTit.textContent = '✔ Pronto, todas abertas!'; tTodas.textContent = 'Toque para começar de novo'; passo = 0; }
+  });
+  caixa.addEventListener('change', zeraTodas);
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-open="compartilhar"]')) zeraTodas(); }, true);
   function copiar(t, ok) {
     function feito() { aviso.textContent = ok; }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(feito, velho); else velho();
@@ -3198,7 +3214,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       case 'instagram':
         copiar(tudo, '✔ Copiado! No Instagram, cole na legenda, no story ou na bio.');
         if (comFotos(tudo)) break;
-        setTimeout(function () { abrir('https://www.instagram.com/'); }, 900); break;
+        abrir('https://www.instagram.com/'); break;
       case 'celular': if (comFotos(tudo)) break; navigator.share({ title: p.n, text: m, url: u }).catch(function () {}); break;
     }
   });
