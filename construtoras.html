@@ -1786,6 +1786,7 @@ details.itm-more .mr {
   <button type="button" data-nav="lib">Construtoras <span class="n" id="n-lib">0</span></button>
   <button type="button" data-nav="units">Unidades <span class="n" id="n-units">0</span></button>
   <button type="button" data-nav="sim">Simulador</button>
+  <button type="button" data-nav="fases">Fases do financiamento</button>
   <button type="button" onclick="window.open('https://serfico21-arch.github.io/Pessoal/fluxo-metrocasa.html','_blank','noopener')">Fluxo Metrocasa</button>
 </nav>
 <main>
@@ -3536,7 +3537,8 @@ function render() {
   const main = $('#main');
   main.textContent = '';
   avisosTopo(main);
-  if (view === 'fluxo') renderFluxo(main);
+  if (view === 'fases' && window.fasesRender) window.fasesRender(main);
+  else if (view === 'fluxo') renderFluxo(main);
   else if (view === 'sim') renderSim(main);
   else if (view === 'units') renderUnits(main);
   else if (view === 'reader') renderReader(main);
@@ -3602,6 +3604,22 @@ function renderLib(host) {
       }),
     );
   const keys = brandKeys();
+  {
+    const fb = el('button', { type: 'button', class: 'pri', text: 'Entender as fases do financiamento' });
+    fb.onclick = () => {
+      go('fases');
+      window.scrollTo({ top: 0 });
+    };
+    host.append(
+      el(
+        'div',
+        { class: 'fs-aviso', style: 'background:#EAF2FB;border:2px solid #1565C0;border-radius:14px;padding:14px;margin-bottom:14px' },
+        el('strong', { text: 'Obra, entrega e pós-chaves: quem recebe em cada fase?' }),
+        el('p', { class: 'small', text: 'Construtora, Caixa, prefeitura e condomínio explicados com cores e um exemplo com números.', style: 'margin:4px 0 10px' }),
+        fb,
+      ),
+    );
+  }
   host.append(
     el(
       'details',
@@ -8087,6 +8105,113 @@ init();
   var _tSalva=null;window.fxUnidsSalva=function(){clearTimeout(_tSalva);_tSalva=setTimeout(function(){try{fxUnids();}catch(e){}},1500);};
   window.fxmRender=function(host,key,nome){key=key||'metrocasa';var cid=key==='metrocasa'?'mc':'k'+String(key).replace(/[^a-z0-9]/gi,'_');KEY[cid]=key;NOME[cid]=nome||(key==='metrocasa'?'Metrocasa':key);if(!document.getElementById('fxm-css'))document.head.appendChild(css);if(key==='metrocasa'){host.insertAdjacentHTML('beforeend',painel({id:cid},true));calc(cid);}else{host.insertAdjacentHTML('beforeend',painelCx(cid));calcCx(cid);}};
 
+})();
+</script>
+<script>
+/* ---------- fases do financiamento na planta (ferramenta explicativa) ----------
+   Pedido do Sérgio em 03/12/2026, a partir do guia "Fluxo de Pagamento de Imóvel na Planta".
+   Cores: dourado = construtora · azul = Caixa · verde = prefeitura/cartório · roxo = condomínio. */
+(function(){
+  var COR={mc:'#A78340',cx:'#1565C0',pf:'#2E7D32',co:'#6A3FA0'};
+  var NOME={mc:'Construtora',cx:'Caixa',pf:'Prefeitura e cartório',co:'Condomínio'};
+  var FASE=0;
+  var S={valor:204500,fin:185722,sub:3861,meses:29,juros:4.88,itbi:4,pos:0,posMeses:36};
+  try{Object.assign(S,JSON.parse(localStorage.getItem('fcosta_fases')||'{}')||{});}catch(e){}
+  function guarda(){try{localStorage.setItem('fcosta_fases',JSON.stringify(S));}catch(e){}}
+  function n(v){if(typeof v==='number')return v;v=String(v||'').replace(/[^\d,.-]/g,'');if(v.indexOf(',')>-1)v=v.replace(/\./g,'').replace(',','.');var x=parseFloat(v);return isNaN(x)?0:x;}
+  function rs(v){return 'R$ '+(Math.round(v*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function cv(v){return (Math.round(v*100)/100).toLocaleString('pt-BR',{maximumFractionDigits:2});}
+  function chip(k,t){return '<span class="fs-chip" style="background:'+COR[k]+'">'+(t||NOME[k])+'</span>';}
+  function item(k,tit,txt){return '<div class="fs-it" style="border-left-color:'+COR[k]+'"><div class="fs-it-h">'+chip(k)+' <b>'+tit+'</b></div><div class="fs-it-t">'+txt+'</div></div>';}
+
+  var FASES=[
+    {t:'1. Durante a obra',s:'Pré-chaves',h:'O cliente paga <b>duas coisas ao mesmo tempo</b>, para dois lugares diferentes:',
+     it:[['mc','Entrada parcelada (o "fluxo")','Ato/sinal na assinatura, <b>mensais</b>, <b>anuais</b> (intermediárias ou balões, em dezembro) e às vezes uma parcela de chaves. O saldo é corrigido todo mês pelo <b>INCC</b>.'],
+         ['cx','Taxa de evolução de obra','São só os <b>juros</b> do dinheiro que a Caixa vai soltando para a construtora erguer o prédio (mais seguros e taxa). Começa pequena e <b>sobe</b> conforme a obra anda. <b>Não abate</b> a dívida.']],
+     d:'Dica: some as duas antes de dizer que cabe no bolso.'},
+    {t:'2. Entrega das chaves',s:'Habite-se',h:'A obra chega a 100% e a prefeitura dá o <b>Habite-se</b>. Aparecem despesas de entrega:',
+     it:[['pf','ITBI e registro','Imposto da prefeitura e registro no cartório, cerca de <b>4% a 5%</b> do imóvel. No crédito associativo da Caixa, muitas vezes já é pago na assinatura do contrato.'],
+         ['mc','Taxa de decoração e ligações','Valor para equipar as áreas comuns e ligar os medidores (quando a construtora cobra).'],
+         ['co','Condomínio e IPTU','Passam a ser do comprador a partir da assembleia de instalação do condomínio.']],
+     d:'Dica: avise o cliente com antecedência para ele guardar esse dinheiro.'},
+    {t:'3. Depois das chaves',s:'Pós-chaves',h:'A taxa de obra <b>acaba</b> e começa o financiamento de verdade:',
+     it:[['cx','Parcela cheia do financiamento','Amortização + juros + seguros (MIP e DFI) + taxa, corrigida pela <b>TR</b>. Agora sim a dívida <b>diminui</b> a cada mês.'],
+         ['mc','Pró-soluto (pós-chaves)','Se a entrada + financiamento não fecharam o valor, o resto é pago <b>direto à construtora</b> depois das chaves (na Metrocasa: "mensais pós" e "anuais pós"). Corrigido por IPCA ou IGP-M + juros.']],
+     d:'Dica: aqui o cliente pode pagar a Caixa <b>e</b> a construtora ao mesmo tempo.'}
+  ];
+
+  function conta(){
+    var i=Math.pow(1+n(S.juros)/100,1/12)-1,fin=n(S.fin),M=Math.max(1,Math.round(n(S.meses)));
+    var parc=fin?fin*i/(1-Math.pow(1+i,-420))+40:0;
+    var entrada=Math.max(0,n(S.valor)-fin-n(S.sub)-n(S.pos));
+    var mensal=M?Math.max(0,entrada-500)/(M+12):0;
+    var pts=[],marcos=[1,Math.round(M/4),Math.round(M/2),Math.round(3*M/4),M].filter(function(x,k,a){return x>0&&a.indexOf(x)===k;});
+    marcos.forEach(function(m){var obra=fin*(m/M)*i+25;pts.push({r:'Mês '+m+' da obra',mc:mensal,cx:obra,pf:0,co:0});});
+    pts.push({r:'Entrega',mc:0,cx:0,pf:n(S.valor)*n(S.itbi)/100,co:0,unico:true});
+    var pos=n(S.pos)&&n(S.posMeses)?n(S.pos)/n(S.posMeses):0;
+    pts.push({r:'Depois das chaves',mc:pos,cx:parc,pf:0,co:0});
+    return {pts:pts,parc:parc,mensal:mensal,entrada:entrada,itbi:n(S.valor)*n(S.itbi)/100,i:i,fin:fin,M:M,pos:pos};
+  }
+
+  function campo(k,rot,dica){return '<label class="fs-f"><span>'+rot+'</span><input inputmode="decimal" data-k="'+k+'" value="'+cv(n(S[k]))+'" oninput="fsMuda(this)">'+(dica?'<small>'+dica+'</small>':'')+'</label>';}
+
+  function html(){
+    var f=FASES[FASE];
+    return '<div class="fs">'
+      +'<div class="fs-top"><h2>Fases do financiamento na planta</h2><p>Quem recebe o dinheiro em cada momento da compra.</p>'
+      +'<div class="fs-leg">'+['mc','cx','pf','co'].map(function(k){return chip(k);}).join('')+'</div></div>'
+      +'<div class="fs-linha">'+FASES.map(function(x,k){return '<button type="button" class="fs-pt'+(k===FASE?' on':'')+'" onclick="fsFase('+k+')"><i>'+(k+1)+'</i><b>'+x.s+'</b></button>';}).join('<span class="fs-seta">›</span>')+'</div>'
+      +'<div class="fs-card"><h3>'+f.t+'</h3><p>'+f.h+'</p>'+f.it.map(function(x){return item(x[0],x[1],x[2]);}).join('')+'<div class="fs-dica">'+f.d+'</div>'
+      +'<div class="fs-nav">'+(FASE>0?'<button type="button" onclick="fsFase('+(FASE-1)+')">‹ Fase anterior</button>':'<span></span>')+(FASE<2?'<button type="button" class="pri" onclick="fsFase('+(FASE+1)+')">Próxima fase ›</button>':'')+'</div></div>'
+      +'<details class="fs-sim"><summary>Ver com números (exemplo que o senhor pode mudar)</summary>'
+      +'<div class="fs-grid">'+campo('valor','Valor do imóvel')+campo('fin','Financiamento Caixa')+campo('sub','Subsídio')+campo('meses','Meses de obra')+campo('juros','Juros ao ano (%)')+campo('itbi','ITBI + registro (%)','Cerca de 4% a 5%')+campo('pos','Pró-soluto / pós-chaves (R$)','0 se não tiver')+campo('posMeses','Meses do pós-chaves')+'</div>'
+      +'<div id="fs-res"></div></details>'
+      +'<details class="fs-glo"><summary>Palavras que confundem</summary><dl>'
+      +'<dt>Ato ou sinal</dt><dd>Primeiro pagamento, na assinatura.</dd>'
+      +'<dt>Intermediárias, balões ou anuais</dt><dd>Parcelas maiores no meio do caminho (na Metrocasa, em dezembro).</dd>'
+      +'<dt>INCC</dt><dd>Índice da construção que corrige a dívida com a construtora durante a obra.</dd>'
+      +'<dt>Taxa de evolução de obra</dt><dd>Juros pagos à Caixa durante a obra. Não abate a dívida.</dd>'
+      +'<dt>Habite-se</dt><dd>Documento da prefeitura que diz que o prédio está pronto para morar.</dd>'
+      +'<dt>ITBI</dt><dd>Imposto da prefeitura na compra do imóvel.</dd>'
+      +'<dt>Pró-soluto</dt><dd>Parte que fica para pagar à construtora depois das chaves (pós-chaves).</dd>'
+      +'<dt>MIP e DFI</dt><dd>Seguros obrigatórios do financiamento (morte e invalidez; danos ao imóvel).</dd>'
+      +'<dt>TR</dt><dd>Índice que corrige o saldo do financiamento da Caixa.</dd>'
+      +'</dl></details></div>';
+  }
+  function res(){
+    var el=document.getElementById('fs-res');if(!el)return;
+    var c=conta(),mx=1;c.pts.forEach(function(p){if(!p.unico)mx=Math.max(mx,p.mc+p.cx);});
+    el.innerHTML='<div class="fs-bars">'+c.pts.map(function(p){
+      if(p.unico)return '<div class="fs-row"><span class="fs-rl">'+p.r+'</span><div class="fs-rv"><div class="fs-uni" style="background:'+COR.pf+'">Uma vez: '+rs(p.pf)+' (ITBI + registro)</div></div></div>';
+      var w=function(v){return Math.max(v>0?3:0,v/mx*100);};
+      return '<div class="fs-row"><span class="fs-rl">'+p.r+'</span><div class="fs-rv"><div class="fs-bar">'
+        +(p.mc?'<i style="width:'+w(p.mc)+'%;background:'+COR.mc+'"></i>':'')+(p.cx?'<i style="width:'+w(p.cx)+'%;background:'+COR.cx+'"></i>':'')
+        +'</div><small>'+(p.mc?'<b style="color:'+COR.mc+'">'+rs(p.mc)+'</b> construtora':'')+(p.mc&&p.cx?' + ':'')+(p.cx?'<b style="color:'+COR.cx+'">'+rs(p.cx)+'</b> Caixa':'')+' = <b>'+rs(p.mc+p.cx)+'</b>/mês</small></div></div>';
+    }).join('')+'</div>'
+      +'<p class="fs-obs">Exemplo aproximado: entrada de '+rs(c.entrada)+' dividida em sinal de R$ 500, '+c.M+' mensais e anuais (cada anual ≈ 6 mensais, como nos folhetos). A taxa de obra cresce junto com a obra. A parcela da Caixa considera 420 meses. Os valores certos vêm da construtora e da Caixa.</p>';
+  }
+  window.fsFase=function(k){FASE=k;var h=document.getElementById('fs-host');if(h){var aberto=h.querySelector('.fs-sim')&&h.querySelector('.fs-sim').open;h.innerHTML=html();if(aberto)h.querySelector('.fs-sim').open=true;res();h.scrollIntoView({block:'start',behavior:'smooth'});}};
+  window.fsMuda=function(inp){S[inp.dataset.k]=inp.value;guarda();res();};
+  var css=document.createElement('style');css.id='fs-css';
+  css.textContent='.fs{background:#fff;border:1px solid #d5dde6;border-radius:16px;padding:16px;color:#1c2733;font-size:15px;line-height:1.5}'
+    +'.fs-top h2{margin:0;font-size:19px}.fs-top p{margin:2px 0 10px;color:#5d6b7a}'
+    +'.fs-leg{display:flex;flex-wrap:wrap;gap:6px}.fs-chip{display:inline-block;color:#fff;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}'
+    +'.fs-linha{display:flex;align-items:center;gap:4px;margin:16px 0 10px}.fs-seta{color:#9aa7b4;font-size:20px}'
+    +'.fs-pt{flex:1;border:2px solid #d5dde6;background:#f4f6f9;border-radius:12px;padding:8px 4px;cursor:pointer;font:inherit;color:#1c2733;display:flex;flex-direction:column;align-items:center;gap:2px}'
+    +'.fs-pt i{font-style:normal;width:26px;height:26px;border-radius:50%;background:#cfd7e0;display:flex;align-items:center;justify-content:center;font-weight:800}'
+    +'.fs-pt b{font-size:12.5px}.fs-pt.on{border-color:#1565C0;background:#EAF2FB}.fs-pt.on i{background:#1565C0;color:#fff}'
+    +'.fs-card{background:#f8fafc;border-radius:14px;padding:14px}.fs-card h3{margin:0 0 4px;font-size:17px}.fs-card>p{margin:0 0 10px}'
+    +'.fs-it{background:#fff;border:1px solid #e1e6ec;border-left:6px solid;border-radius:10px;padding:10px 12px;margin-bottom:10px}.fs-it-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.fs-it-t{color:#3b4855;font-size:14.5px}'
+    +'.fs-dica{background:#fff5da;color:#6b5000;border-radius:10px;padding:9px 12px;font-size:14px}'
+    +'.fs-nav{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.fs-nav button{border:1px solid #1565C0;background:#fff;color:#0B4F8A;border-radius:10px;padding:11px 14px;font:700 14px inherit;cursor:pointer;font-family:inherit}.fs-nav button.pri{background:#1565C0;color:#fff}'
+    +'.fs details{margin-top:14px;border:1px solid #d5dde6;border-radius:12px;padding:12px 14px}.fs summary{font-weight:800;cursor:pointer}'
+    +'.fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}@media(max-width:520px){.fs-grid{grid-template-columns:1fr}}'
+    +'.fs-f{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:#4a5866}.fs-f input{margin-top:4px;padding:11px;border:1.5px solid #cfd7e0;border-radius:10px;font-size:16px;font-family:inherit;color:#1c2733}.fs-f small{font-weight:400;color:#6b7785}'
+    +'.fs-bars{margin-top:14px}.fs-row{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;margin-bottom:10px}.fs-rl{font-size:12.5px;font-weight:700;color:#4a5866}'
+    +'.fs-bar{display:flex;height:16px;background:#eef2f6;border-radius:8px;overflow:hidden}.fs-bar i{display:block;height:100%}.fs-rv small{display:block;font-size:12.5px;color:#4a5866;margin-top:3px}'
+    +'.fs-uni{color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:700}.fs-obs{font-size:12.5px;color:#6b7785;margin:8px 0 0}'
+    +'.fs dl{margin:10px 0 0}.fs dt{font-weight:800;margin-top:8px}.fs dd{margin:0;color:#4a5866}';
+  window.fasesRender=function(host){if(!document.getElementById('fs-css'))document.head.appendChild(css);var d=document.createElement('div');d.id='fs-host';d.innerHTML=html();host.append(d);res();};
 })();
 </script>
 </body>
