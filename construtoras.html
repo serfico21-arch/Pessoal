@@ -3969,7 +3969,7 @@ function brandLevel(wrap, key, br, em) {
     secTabs(
       [
         ['resumo', 'Resumo'],
-        ['fluxo', 'Fluxo'],
+        ['fluxo', key === 'metrocasa' ? 'Fluxo' : 'Simulador'],
         ['emps', 'Empreendimentos', em.length],
         ['tab', 'Tabelões', c.t],
         ['book', 'E-books', c.b],
@@ -7756,9 +7756,9 @@ init();
 </script>
 <script src="protecao-dados.js" defer></script>
 <script>
-/* ---------- simulador de fluxo (aba Fluxo de cada construtora) ----------
-   Vale para todas as construtoras, inclusive as que forem criadas depois.
-   Os folhetos-modelo e as dicas vêm da Metrocasa.
+/* ---------- simuladores das construtoras ----------
+   Metrocasa: aba "Fluxo" (modelo dos folhetos: sinal, mensais, anuais, pós-chaves).
+   Demais construtoras (inclusive as criadas depois): aba "Simulador" no modelo Caixa/MCMV.
    Pedido do Sérgio em 03/12/2026.
    As regras e exemplos vêm dos folhetos da Metrocasa enviados pelo coordenador (nov/2026).
    A última simulação fica só neste aparelho. */
@@ -7950,6 +7950,75 @@ init();
     if(s.auto&&(k==='renda'||k==='valor'||k==='idade'||k==='sinal')){estimar(s);autoValores(s);preencher(cid,k);}
     guardar();calc(cid);};
   window.fxEstimar=function(cid){var s=estado(cid);if(!num(s.renda)){alert('Digite a renda primeiro.');return;}s.auto=true;estimar(s);autoValores(s);guardar();preencher(cid);calc(cid);};
+
+  /* ---------- simulador normal (modelo Caixa / MCMV) para as outras construtoras ---------- */
+  var CXE={};
+  function cxEst(cid){if(!CXE[cid]){var o={};try{o=JSON.parse(localStorage.getItem('fcosta_simcx_'+cid)||'{}')||{};}catch(e){}CXE[cid]=Object.assign({renda:'',idade:30,valor:'',sis:'price',fin:'',sub:'',un:''},o);}return CXE[cid];}
+  function cxGuarda(cid){try{localStorage.setItem('fcosta_simcx_'+cid,JSON.stringify(CXE[cid]));}catch(e){}}
+  function cxConta(s){
+    var r=num(s.renda),v=num(s.valor),n=prazoMeses(s.idade),aa=jurosAno(r||3000),i=iMes(aa),sac=s.sis==='sac';
+    var pm=Math.max(0,r*0.30-40),fx=faixa(r);
+    var finMax=!r?0:(sac?pm/(1/n+i):(i>0?pm*(1-Math.pow(1+i,-n))/i:pm*n));
+    if(v>0)finMax=Math.min(finMax,v*0.80);finMax=Math.floor(finMax/100)*100;
+    var sub=String(s.sub).trim()!==''?num(s.sub):subEstimado(r);
+    var fin=String(s.fin).trim()!==''?num(s.fin):finMax;
+    var p1=fin?(sac?fin/n+fin*i:fin*i/(1-Math.pow(1+i,-n)))+40:0,pn=fin?(sac?fin/n+(fin/n)*i+40:p1):0;
+    return {r:r,v:v,n:n,aa:aa,fx:fx,fin:fin,finMax:finMax,sub:sub,ent:Math.max(0,v-fin-sub),p1:p1,pn:pn,sac:sac,
+      finOf:String(s.fin).trim()!=='',subOf:String(s.sub).trim()!==''};
+  }
+  function painelCx(cid){
+    var s=cxEst(cid);
+    function f(k,rot,ph,dica){return '<div class="fg fx-f"><label class="lb">'+rot+'</label><input class="ip" data-k="'+k+'" inputmode="decimal" placeholder="'+(ph||'')+'" value="'+(s[k]===''||s[k]==null?'':(k==='idade'?s[k]:campo(num(s[k]))))+'" oninput="cxMuda(\''+cid+'\',this)">'+(dica?'<div class="fx-mini">'+dica+'</div>':'')+'</div>';}
+    var U=fxUnids(KEY[cid]),sel='';
+    if(U.length){var g={};U.forEach(function(u,i){(g[u.emp||'Geral']=g[u.emp||'Geral']||[]).push([u,i]);});
+      sel='<div class="fg"><label class="lb">Unidade dos tabelões (preenche sozinho)</label><select class="ip" onchange="cxUnidade(\''+cid+'\',this.value)"><option value="">Escolha o empreendimento e a unidade…</option>'
+        +Object.keys(g).sort().map(function(e){return '<optgroup label="'+fxEsc(e)+'">'+g[e].map(function(x){var u=x[0];return '<option value="'+x[1]+'"'+(String(s.un)===String(x[1])?' selected':'')+'>'+fxEsc((u.nome+' '+(u.desc?'· '+u.desc:'')).slice(0,70))+' – '+rs(u.preco)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select></div>';}
+    else sel='<div class="fx-mini" style="margin-bottom:10px">Suba os tabelões da '+fxEsc(nomeC(cid))+' na Central para escolher a unidade aqui e o valor entrar sozinho.</div>';
+    return '<div id="pan-cx-'+cid+'"><div class="fx">'
+      +'<div class="fx-tit"><i class="fas fa-university"></i> Simulador Caixa – Minha Casa Minha Vida</div>'
+      +'<div class="fx-sub">'+fxEsc(nomeC(cid))+': financiamento, subsídio, entrada e parcela, no modelo do simulador da Caixa.</div>'
+      +sel
+      +'<div class="fr2">'+f('renda','Renda familiar (R$)')+f('idade','Idade do mais velho','ex.: 35','Muda o prazo')+'</div>'
+      +'<div class="fr2">'+f('valor','Valor do imóvel (R$)')+'<div class="fg fx-f"><label class="lb">Sistema</label><select class="ip" onchange="cxSis(\''+cid+'\',this.value)"><option value="price"'+(s.sis!=='sac'?' selected':'')+'>PRICE (parcela fixa)</option><option value="sac"'+(s.sis==='sac'?' selected':'')+'>SAC (parcela cai)</option></select></div></div>'
+      +'<div class="fx-mini" style="margin:4px 0 8px">Opcional: se já fez a simulação oficial, digite os valores da Caixa. Em branco = estimativa.</div>'
+      +'<div class="fr2">'+f('fin','Financiamento da Caixa (R$)','automático')+f('sub','Subsídio (R$)','automático')+'</div>'
+      +'<div class="fx-res" id="cx-res-'+cid+'"></div>'
+      +'<div class="fx-acts"><a class="fx-btn cx" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" target="_blank" rel="noopener" href="https://www8.caixa.gov.br/siopiinternet-web/simulaOperacaoInternet.do?method=inicializarCasoUso">Simular na Caixa (valor oficial)</a>'
+      +'<button type="button" class="fx-btn wpp" onclick="cxCopiar(\''+cid+'\')"><i class="fab fa-whatsapp"></i> Copiar para o WhatsApp</button></div>'
+      +'<div class="fx-mini" style="margin-top:10px">Estimativa pelas regras do MCMV: parcela até 30% da renda, até 420 meses (idade final 80 anos e 6 meses), financiamento até 80% do imóvel. O valor certo é o da Caixa.</div>'
+      +'</div></div>';
+  }
+  function calcCx(cid){
+    var s=cxEst(cid),c=cxConta(s),el=document.getElementById('cx-res-'+cid);if(!el)return;
+    var al=[];
+    if(!c.r)al.push(['aviso','Digite a renda para simular.']);
+    else if(!c.fx&&faixa(c.r)<0)al.push(['ruim','Renda acima do Minha Casa Minha Vida (R$ 13.000). Simule na Caixa pelo SBPE.']);
+    if(c.r&&c.p1>c.r*0.30+1)al.push(['ruim','A parcela passa de 30% da renda. O banco pode reprovar.']);
+    var fxi=faixa(c.r);if(c.v&&fxi>-1&&c.v>FAIXAS[fxi].teto)al.push(['aviso','Imóvel acima do teto da '+FAIXAS[fxi].f+' ('+rs(FAIXAS[fxi].teto)+').']);
+    el.innerHTML='<div class="fx-tab cx"><div class="fx-th">Simulação – modelo Caixa</div>'
+      +(c.r?'<div><span>Faixa</span><b>'+(fxi>-1?FAIXAS[fxi].f:'Fora do MCMV')+'</b></div><div><span>Juros</span><b>'+br(c.aa)+'% ao ano</b></div>':'')
+      +'<div><span>Prazo</span><b>'+c.n+' meses</b></div>'
+      +'<div><span>Financiamento'+(c.finOf?' (Caixa)':' (estimado)')+'</span><b>'+rs(c.fin)+'</b></div>'
+      +'<div><span>Subsídio'+(c.subOf?' (Caixa)':' (estimado)')+'</span><b>'+rs(c.sub)+'</b></div>'
+      +(c.sac?'<div><span>1ª parcela</span><b>'+rs(c.p1)+'</b></div><div><span>Última parcela</span><b>'+rs(c.pn)+'</b></div>':'<div><span>Parcela</span><b>'+rs(c.p1)+'</b></div>')
+      +(c.r&&c.p1?'<div><span>Da renda</span><b>'+br(c.p1/c.r*100)+'%</b></div>':'')
+      +'</div>'
+      +(c.v?'<div class="fx-tot"><span>Entrada necessária</span><b>'+rs(c.ent)+'</b></div>':'')
+      +al.map(function(x){return '<div class="fx-al '+x[0]+'">'+x[1]+'</div>';}).join('');
+  }
+  window.cxMuda=function(cid,inp){var s=cxEst(cid);s[inp.dataset.k]=inp.value;cxGuarda(cid);calcCx(cid);};
+  window.cxSis=function(cid,v){cxEst(cid).sis=v;cxGuarda(cid);calcCx(cid);};
+  window.cxUnidade=function(cid,v){var s=cxEst(cid),u=fxUnids(KEY[cid])[+v];s.un=v;
+    if(u){s.valor=u.preco;if(u.renda&&!num(s.renda))s.renda=u.renda;}
+    cxGuarda(cid);var pan=document.getElementById('pan-cx-'+cid);
+    if(pan)pan.querySelectorAll('input[data-k]').forEach(function(i){var k=i.dataset.k;if(k==='valor'||k==='renda')i.value=s[k]===''?'':campo(num(s[k]));});
+    calcCx(cid);};
+  window.cxCopiar=function(cid){var s=cxEst(cid),c=cxConta(s),fxi=faixa(c.r);
+    var t='*Simulação de financiamento – '+nomeC(cid)+'*\n'+(c.r?'Renda: '+rs(c.r)+(fxi>-1?' ('+FAIXAS[fxi].f+')':'')+'\n':'')+'Valor do imóvel: '+rs(c.v)+'\n\n'
+      +'• Financiamento: '+rs(c.fin)+'\n'+(c.sub?'• Subsídio: '+rs(c.sub)+'\n':'')+'• Entrada: '+rs(c.ent)+'\n'
+      +'• '+(c.sac?'1ª parcela: ':'Parcela: ')+rs(c.p1)+' em '+c.n+' meses ('+(c.sac?'SAC':'PRICE')+')\n\n'
+      +'_Simulação sujeita à aprovação da Caixa._\nSérgio Costa – Corretor de Imóveis · CRECI-SP 294791-F';
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){alert('Copiado! Cole no WhatsApp.');},function(){prompt('Copie o texto:',t);});else prompt('Copie o texto:',t);};
   window.fxUnidade=function(cid,v){var U=fxUnids(KEY[cid]),u=U[+v],s=estado(cid),info=document.getElementById('fx-un-'+cid);
     if(v===''||!u){s.un='';guardar();if(info)info.textContent='';return;}
     s.un=v;s.modelo='livre';s.valor=u.preco;
@@ -8016,7 +8085,7 @@ init();
   css.textContent='.fx{--tx:#1c2733;--tx2:#4a5866;--tx3:#6b7785;--bg:#f4f6f9;--bg2:#eceff3;--borda:#e1e6ec;--borda2:#cfd7e0}.fx .fg{margin-bottom:12px}.fx .fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:599px){.fx .fr2{grid-template-columns:1fr}}.fx .lb{display:block;font-size:12px;font-weight:700;color:var(--tx2);margin-bottom:5px}.fx .ip{width:100%;box-sizing:border-box;padding:12px;border:1.5px solid var(--borda2);border-radius:10px;font-size:16px;background:#fff;color:var(--tx);font-family:inherit}'+css.textContent;
   css.id='fxm-css';
   var _tSalva=null;window.fxUnidsSalva=function(){clearTimeout(_tSalva);_tSalva=setTimeout(function(){try{fxUnids();}catch(e){}},1500);};
-  window.fxmRender=function(host,key,nome){key=key||'metrocasa';var cid=key==='metrocasa'?'mc':'k'+String(key).replace(/[^a-z0-9]/gi,'_');KEY[cid]=key;NOME[cid]=nome||(key==='metrocasa'?'Metrocasa':key);if(!document.getElementById('fxm-css'))document.head.appendChild(css);host.insertAdjacentHTML('beforeend',painel({id:cid},true));calc(cid);};
+  window.fxmRender=function(host,key,nome){key=key||'metrocasa';var cid=key==='metrocasa'?'mc':'k'+String(key).replace(/[^a-z0-9]/gi,'_');KEY[cid]=key;NOME[cid]=nome||(key==='metrocasa'?'Metrocasa':key);if(!document.getElementById('fxm-css'))document.head.appendChild(css);if(key==='metrocasa'){host.insertAdjacentHTML('beforeend',painel({id:cid},true));calc(cid);}else{host.insertAdjacentHTML('beforeend',painelCx(cid));calcCx(cid);}};
 
 })();
 </script>
