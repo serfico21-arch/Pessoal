@@ -3964,13 +3964,12 @@ function renderCon(host) {
 /* ===== nível da construtora ===== */
 function brandLevel(wrap, key, br, em) {
   const c = countsOf(key);
-  const ehMetro = key === 'metrocasa';
-  if (!['resumo', 'emps', 'tab', 'book', 'links'].concat(ehMetro ? ['fluxo'] : []).includes(conSec)) conSec = 'resumo';
+  if (!['resumo', 'fluxo', 'emps', 'tab', 'book', 'links'].includes(conSec)) conSec = 'resumo';
   wrap.append(
     secTabs(
       [
         ['resumo', 'Resumo'],
-        ...(ehMetro ? [['fluxo', 'Fluxo']] : []),
+        ['fluxo', 'Fluxo'],
         ['emps', 'Empreendimentos', em.length],
         ['tab', 'Tabelões', c.t],
         ['book', 'E-books', c.b],
@@ -3984,7 +3983,7 @@ function brandLevel(wrap, key, br, em) {
   );
   const body = el('div', { class: 'body' });
   wrap.append(body);
-  if (conSec === 'fluxo' && ehMetro && window.fxmRender) window.fxmRender(body);
+  if (conSec === 'fluxo' && window.fxmRender) window.fxmRender(body, key, br.nome || brandOf(key).nome || key);
   else if (conSec === 'emps') secEmps(body, key, em);
   else if (conSec === 'tab' || conSec === 'book') secItems(body, key, conSec, undefined);
   else if (conSec === 'links') secLinks(body, key);
@@ -7757,7 +7756,9 @@ init();
 </script>
 <script src="protecao-dados.js" defer></script>
 <script>
-/* ---------- simulador de fluxo Metrocasa (aba Fluxo, só na Metrocasa) ----------
+/* ---------- simulador de fluxo (aba Fluxo de cada construtora) ----------
+   Vale para todas as construtoras, inclusive as que forem criadas depois.
+   Os folhetos-modelo e as dicas vêm da Metrocasa.
    Pedido do Sérgio em 03/12/2026.
    As regras e exemplos vêm dos folhetos da Metrocasa enviados pelo coordenador (nov/2026).
    A última simulação fica só neste aparelho. */
@@ -7765,17 +7766,20 @@ init();
 
   /* Unidades dos tabelões da Metrocasa: na Central vêm direto dos tabelões;
      na página avulsa vêm da cópia guardada neste aparelho. */
-  function fxUnids(){
-    var L=[];
+  var KEY={mc:'metrocasa'},NOME={mc:'Metrocasa'};
+  function nomeC(cid){return NOME[cid]||'Construtora';}
+  function ehMc(cid){return (KEY[cid]||'metrocasa')==='metrocasa';}
+  function fxUnids(key){
+    key=key||'metrocasa';var L=[];
     try{
       if(typeof allUnits==='function'){
-        allUnits().forEach(function(x){if(x.d.brand.key!=='metrocasa'||x.preco==null)return;
+        allUnits().forEach(function(x){if(x.d.brand.key!==key||x.preco==null)return;
           L.push({emp:x.d.emp||'',nome:String(x.u.nome||''),desc:String(x.u.desc||''),preco:x.preco,renda:x.u.rendaMin||null,entrega:x.u.entrega||'',subiu:x.d.added||0});});
-        try{localStorage.setItem('fcosta_metro_unidades',JSON.stringify(L.slice(0,400)));}catch(e){}
+        if(key==='metrocasa')try{localStorage.setItem('fcosta_metro_unidades',JSON.stringify(L.slice(0,400)));}catch(e){}
         return L;
       }
     }catch(e){}
-    try{L=JSON.parse(localStorage.getItem('fcosta_metro_unidades')||'[]')||[];}catch(e){L=[];}
+    if(key==='metrocasa')try{L=JSON.parse(localStorage.getItem('fcosta_metro_unidades')||'[]')||[];}catch(e){L=[];}
     return L;
   }
   /* meses de mensais e quantidade de anuais até a entrega (como nos folhetos:
@@ -7828,7 +7832,7 @@ init();
   function inteiro(v){return (v===''||v==null)?'':String(v);}
 
   function estado(cid){
-    if(!EST[cid]){var m=MODELOS.guilhermina;EST[cid]={modelo:'guilhermina',idade:30};['renda','valor','fin','sub','sinal','nm','na','np','nq'].forEach(function(k){EST[cid][k]=m[k];});autoValores(EST[cid]);}
+    if(!EST[cid]){var mk=ehMc(cid)?'guilhermina':'livre',m=MODELOS[mk];EST[cid]={modelo:mk,idade:30,auto:mk==='livre'};['renda','valor','fin','sub','sinal','nm','na','np','nq'].forEach(function(k){EST[cid][k]=m[k];});autoValores(EST[cid]);}
     return EST[cid];
   }
 
@@ -7858,23 +7862,23 @@ init();
     function f(k,rot,tipo,dica){var v=(tipo==='q')?inteiro(s[k]):campo(s[k]);
       return '<div class="fg fx-f"><label class="lb">'+rot+'</label><input class="ip" data-k="'+k+'" inputmode="'+(tipo==='q'?'numeric':'decimal')+'" value="'+v+'" oninput="fxMuda(\''+cid+'\',this)">'+(dica?'<div class="fx-mini">'+dica+'</div>':'')+'</div>';}
     return '<div id="pan-flx-'+cid+'"><div class="fx">'
-      +'<div class="fx-tit"><i class="fas fa-calculator"></i> Simulador Metrocasa</div>'
-      +'<div class="fx-leg"><span class="cx"><i></i> Azul = Financiamento (Caixa e governo)</span><span class="mc"><i></i> Dourado = Fluxo (pago à Metrocasa)</span></div>'
-      +'<div class="fg"><label class="lb">Começar de um folheto</label><select class="ip fx-mod" onchange="fxModelo(\''+cid+'\',this.value)">'+ops+'</select><div class="fx-mini" id="fx-ex-'+cid+'">'+fxEsc((MODELOS[s.modelo]||{}).ex||'')+'</div></div>'
+      +'<div class="fx-tit"><i class="fas fa-calculator"></i> Simulador '+fxEsc(nomeC(cid))+'</div>'
+      +'<div class="fx-leg"><span class="cx"><i></i> Azul = Financiamento (Caixa e governo)</span><span class="mc"><i></i> Dourado = Fluxo (pago à '+fxEsc(nomeC(cid))+')</span></div>'
+      +(!ehMc(cid)?'':'<div class="fg"><label class="lb">Começar de um folheto</label><select class="ip fx-mod" onchange="fxModelo(\''+cid+'\',this.value)">'+ops+'</select><div class="fx-mini" id="fx-ex-'+cid+'">'+fxEsc((MODELOS[s.modelo]||{}).ex||'')+'</div></div>')
       +'<div class="fx-sec">1. Cliente e imóvel</div>'
-      +(function(){var U=fxUnids();if(!U.length)return '<div class="fx-mini" style="margin-bottom:10px">Suba os tabelões da Metrocasa na Central para escolher a unidade aqui e o valor entrar sozinho.</div>';
+      +(function(){var U=fxUnids(KEY[cid]);if(!U.length)return '<div class="fx-mini" style="margin-bottom:10px">Suba os tabelões da '+fxEsc(nomeC(cid))+' na Central para escolher a unidade aqui e o valor entrar sozinho.</div>';
         var g={};U.forEach(function(u,i){(g[u.emp||'Geral']=g[u.emp||'Geral']||[]).push([u,i]);});
         return '<div class="fg"><label class="lb">Unidade dos tabelões (preenche sozinho)</label><select class="ip fx-un" onchange="fxUnidade(\''+cid+'\',this.value)"><option value="">Escolha o empreendimento e a unidade…</option>'
           +Object.keys(g).sort().map(function(e){return '<optgroup label="'+fxEsc(e)+'">'+g[e].map(function(x){var u=x[0];return '<option value="'+x[1]+'"'+(String(s.un)===String(x[1])?' selected':'')+'>'+fxEsc((u.nome+' '+(u.desc?'· '+u.desc:'')).slice(0,70))+' – '+rs(u.preco)+'</option>';}).join('')+'</optgroup>';}).join('')
           +'</select><div class="fx-mini" id="fx-un-'+cid+'"></div></div>';})()
       +'<div class="fr2">'+f('renda','Renda familiar (R$)')+f('idade','Idade do mais velho','q','Muda o prazo do financiamento')+'</div>'
-      +'<div class="fr2">'+f('valor','Valor do imóvel (R$)')+f('sinal','Sinal no ato (R$)','','Padrão Metrocasa: R$ 500')+'</div>'
+      +'<div class="fr2">'+f('valor','Valor do imóvel (R$)')+f('sinal','Sinal no ato (R$)','',ehMc(cid)?'Padrão Metrocasa: R$ 500':'Confira o sinal da construtora')+'</div>'
       +'<div class="fx-box cx"><div class="fx-bt"><i class="fas fa-university"></i> 2. Financiamento – Caixa e governo</div>'
       +'<div class="fx-mini">Pago pelo banco e pelo governo. O cliente paga a Caixa depois, em até 35 anos.</div>'
       +'<div class="fr2">'+f('fin','Financiamento Caixa (R$)')+f('sub','Subsídio do governo (R$)')+'</div>'
       +'<button type="button" class="fx-btn cx" onclick="fxEstimar(\''+cid+'\')"><i class="fas fa-magic"></i> Estimar pela renda</button>'
       +'<div class="fx-mini" id="fx-cx-'+cid+'"></div></div>'
-      +'<div class="fx-box mc"><div class="fx-bt"><i class="fas fa-building"></i> 3. Fluxo – pago à Metrocasa</div>'
+      +'<div class="fx-box mc"><div class="fx-bt"><i class="fas fa-building"></i> 3. Fluxo – pago à '+fxEsc(nomeC(cid))+'</div>'
       +'<div class="fx-mini">É a diferença que o cliente paga direto para a construtora: sinal, mensais e anuais.</div>'
       +'<div class="fg fx-f"><label class="lb">Falta pagar à construtora (sem o sinal)</label><div class="fx-val" id="fx-saldo-'+cid+'">—</div></div>'
       +'<div class="fx-sub2">Durante a obra</div>'
@@ -7886,7 +7890,7 @@ init();
       +'<button type="button" class="fx-btn mc" onclick="fxAuto(\''+cid+'\')"><i class="fas fa-magic"></i> Distribuir o fluxo automático</button></div>'
       +'<div class="fx-res" id="fx-res-'+cid+'"></div>'
       +'<div class="fx-acts"><button type="button" class="fx-btn wpp" onclick="fxCopiar(\''+cid+'\')"><i class="fab fa-whatsapp"></i> Copiar para o WhatsApp</button></div>'
-      +'<details class="fx-dicas"><summary><i class="fas fa-lightbulb"></i> Dicas usadas pela Metrocasa</summary><ul>'
+      +'<details class="fx-dicas"><summary><i class="fas fa-lightbulb"></i> '+(ehMc(cid)?'Dicas usadas pela Metrocasa':'Dicas (padrão Metrocasa: confira com a construtora)')+'</summary><ul>'
       +'<li><b>Sinal (ato):</b> R$ 500 na assinatura.</li>'
       +'<li><b>Mensais:</b> vencem dia 10 e vão até perto da entrega das chaves.</li>'
       +'<li><b>Mensal ideal:</b> perto de 10% a 15% da renda. Acima de 15%, o risco de o cliente atrasar sobe.</li>'
@@ -7928,7 +7932,7 @@ init();
       +'<div><span>Financiamento Caixa</span><b>'+rs(num(s.fin))+'</b></div>'
       +'<div><span>Subsídio do governo</span><b>'+rs(num(s.sub))+'</b></div>'
       +'<div class="fx-st"><span>Subtotal</span><b>'+rs(totCx)+'</b></div></div>'
-      +'<div class="fx-tab mc"><div class="fx-th">Fluxo – pago à Metrocasa</div>'
+      +'<div class="fx-tab mc"><div class="fx-th">Fluxo – pago à '+fxEsc(nomeC(cid))+'</div>'
       +'<div><span>Sinal (ato)</span><b>'+rs(num(s.sinal))+'</b></div>'
       +'<div><span>Mensais: '+nm+' × '+rs(m)+'</span><b>'+rs(nm*m)+'</b></div>'
       +'<div><span>Anuais: '+na+' × '+rs(a)+'</span><b>'+rs(na*a)+'</b></div>'
@@ -7946,7 +7950,7 @@ init();
     if(s.auto&&(k==='renda'||k==='valor'||k==='idade'||k==='sinal')){estimar(s);autoValores(s);preencher(cid,k);}
     guardar();calc(cid);};
   window.fxEstimar=function(cid){var s=estado(cid);if(!num(s.renda)){alert('Digite a renda primeiro.');return;}s.auto=true;estimar(s);autoValores(s);guardar();preencher(cid);calc(cid);};
-  window.fxUnidade=function(cid,v){var U=fxUnids(),u=U[+v],s=estado(cid),info=document.getElementById('fx-un-'+cid);
+  window.fxUnidade=function(cid,v){var U=fxUnids(KEY[cid]),u=U[+v],s=estado(cid),info=document.getElementById('fx-un-'+cid);
     if(v===''||!u){s.un='';guardar();if(info)info.textContent='';return;}
     s.un=v;s.modelo='livre';s.valor=u.preco;
     if(u.renda&&!num(s.renda))s.renda=u.renda;
@@ -7960,7 +7964,7 @@ init();
   window.fxCopiar=function(cid){
     var s=estado(cid),nm=num(s.nm),na=num(s.na),np=num(s.np),nq=num(s.nq),sd=saldo(s);
     var aPos=nq>0?(sd-nm*num(s.m)-na*num(s.a)-np*num(s.p))/nq:0;
-    var mod=MODELOS[s.modelo];var nome=(mod&&s.modelo!=='livre')?mod.nome:'Metrocasa';
+    var mod=MODELOS[s.modelo];var nome=(mod&&s.modelo!=='livre'&&ehMc(cid))?mod.nome:nomeC(cid);
     var t='*Fluxo de pagamento – '+nome+'*\n'
       +(num(s.renda)?'Renda: '+rs(num(s.renda))+'\n':'')
       +'Valor do imóvel: '+rs(num(s.valor))+'\n\n'
@@ -8012,7 +8016,7 @@ init();
   css.textContent='.fx{--tx:#1c2733;--tx2:#4a5866;--tx3:#6b7785;--bg:#f4f6f9;--bg2:#eceff3;--borda:#e1e6ec;--borda2:#cfd7e0}.fx .fg{margin-bottom:12px}.fx .fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:599px){.fx .fr2{grid-template-columns:1fr}}.fx .lb{display:block;font-size:12px;font-weight:700;color:var(--tx2);margin-bottom:5px}.fx .ip{width:100%;box-sizing:border-box;padding:12px;border:1.5px solid var(--borda2);border-radius:10px;font-size:16px;background:#fff;color:var(--tx);font-family:inherit}'+css.textContent;
   css.id='fxm-css';
   var _tSalva=null;window.fxUnidsSalva=function(){clearTimeout(_tSalva);_tSalva=setTimeout(function(){try{fxUnids();}catch(e){}},1500);};
-  window.fxmRender=function(host){if(!document.getElementById('fxm-css'))document.head.appendChild(css);host.insertAdjacentHTML('beforeend',painel({id:'mc'},true));calc('mc');};
+  window.fxmRender=function(host,key,nome){key=key||'metrocasa';var cid=key==='metrocasa'?'mc':'k'+String(key).replace(/[^a-z0-9]/gi,'_');KEY[cid]=key;NOME[cid]=nome||(key==='metrocasa'?'Metrocasa':key);if(!document.getElementById('fxm-css'))document.head.appendChild(css);host.insertAdjacentHTML('beforeend',painel({id:cid},true));calc(cid);};
 
 })();
 </script>
