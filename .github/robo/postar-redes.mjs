@@ -64,7 +64,7 @@ async function main() {
   if (TESTE) { console.log(TOKEN ? "Só prévia: nada foi postado." : "Sem a chave da Meta ainda: só prévia."); return }
 
   let erros = 0;
-  for (const [n, tk] of TOKENS.entries()) { TOKEN = tk; try { await postar(fotos, fb, ig, n === 0) } catch (e) { erros++; console.error("❌ " + e.message) } }
+  for (const [n, tk] of TOKENS.entries()) { TOKEN = tk; try { await postar(fotos, fb, ig, n === 0) } catch (e) { erros++; console.error("❌ " + e.message); console.log("::error::" + String(e.message).replace(/EAA[A-Za-z0-9]+/g, "[chave]").slice(0, 900)) } }
   if (erros < TOKENS.length) { fs.mkdirSync("divulgar", { recursive: true }); fs.writeFileSync(ARQ, hoje + "\n") }
   if (erros) process.exit(1);
 }
@@ -88,4 +88,4 @@ async function postar(fotos, fb, ig, comInsta) {  // Instagram só na 1ª Págin
   const pub = await api("/" + igId + "/media_publish", { creation_id: cont });
   console.log("✅ Instagram postado: " + pub.id);
 }
-main().catch(e => { console.error("❌ " + e.message); process.exit(1) });
+main().catch(e => { console.error("❌ " + e.message); console.log("::error::" + String(e.message).replace(/EAA[A-Za-z0-9]+/g, "[chave]").slice(0, 900)); process.exit(1) });
