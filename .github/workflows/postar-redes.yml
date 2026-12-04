@@ -1,7 +1,10 @@
 name: Postar imóvel do dia (Facebook e Instagram)
 on:
   schedule:
-    - cron: "30 11 * * *"   # todo dia às 8h30 (horário de Brasília)
+    # O GitHub às vezes pula horários; por isso tenta 3 vezes e só posta 1 vez por dia
+    - cron: "30 11 * * *"   # 8h30 (Brasília)
+    - cron: "17 13 * * *"   # 10h17, se a das 8h30 não rodou
+    - cron: "47 15 * * *"   # 12h47, última tentativa
   workflow_dispatch:
     inputs:
       so_previa:
@@ -11,6 +14,8 @@ on:
         description: "Código de um imóvel específico (opcional, ex: FCV012)"
         default: ""
 concurrency: postar-redes
+permissions:
+  contents: write
 jobs:
   postar:
     runs-on: ubuntu-latest
@@ -28,3 +33,10 @@ jobs:
           SO_PREVIA: ${{ github.event.inputs.so_previa || 'nao' }}
           IMOVEL: ${{ github.event.inputs.imovel || '' }}
         run: node .github/robo/postar-redes.mjs
+      - name: Anotar o dia (para não repetir)
+        if: ${{ hashFiles('divulgar/PAUSADO') == '' && (github.event_name == 'schedule' || github.event.inputs.so_previa == 'nao') }}
+        run: |
+          git config user.name "robo-fcosta"
+          git config user.email "robo-fcosta@users.noreply.github.com"
+          git add divulgar/robo-ultimo-dia.txt 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Robô: postou o imóvel do dia" && git push)
