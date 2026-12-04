@@ -63,23 +63,29 @@ async function main() {
   if (!TESTE && process.env.GITHUB_EVENT_NAME === "schedule" && fs.existsSync(ARQ) && fs.readFileSync(ARQ, "utf8").trim() === hoje) { console.log("Hoje (" + hoje + ") já foi postado. Nada a fazer."); return }
   if (TESTE) { console.log(TOKEN ? "Só prévia: nada foi postado." : "Sem a chave da Meta ainda: só prévia."); return }
 
-  let erros = 0;
-  for (const [n, tk] of TOKENS.entries()) { TOKEN = tk; try { await postar(fotos, fb, ig, n === 0) } catch (e) { erros++; console.error("❌ " + e.message) } }
-  if (erros < TOKENS.length) { fs.mkdirSync("divulgar", { recursive: true }); fs.writeFileSync(ARQ, hoje + "\n") }
-  if (erros) process.exit(1);
+  // As chaves podem ser de USUÁRIO (vida longa) ou de PÁGINA: o robô descobre sozinho as chaves de cada Página
+  const PAGINAS = [{ id: "510205592173482", nome: "FCosta corretor", insta: true }, { id: "104288041290126", nome: "Canal de Missões em Ação", insta: false }];
+  const chaves = {};
+  for (const tk of TOKENS) { TOKEN = tk;
+    try { const c = await api("/me/accounts", { fields: "id,name,access_token", limit: "100" }, "GET"); (c.data || []).forEach(p => { if (!chaves[p.id]) chaves[p.id] = p.access_token }) }
+    catch (e) { try { const eu = await api("/me", { fields: "id,name" }, "GET"); if (!chaves[eu.id]) chaves[eu.id] = tk } catch (e2) { console.log("::error::Chave inválida: " + String(e2.message).slice(0, 300)) } } }
+  let erros = 0, feitas = 0;
+  for (const pg of PAGINAS) { if (!chaves[pg.id]) { console.log("ℹ️ Sem chave para a Página " + pg.nome); continue }
+    TOKEN = chaves[pg.id]; try { await postar(pg, fotos, fb, ig); feitas++ } catch (e) { erros++; console.error("❌ " + pg.nome + ": " + e.message); console.log("::error::" + pg.nome + ": " + String(e.message).replace(/EAA[A-Za-z0-9]+/g, "[chave]").slice(0, 900)) } }
+  if (feitas) { fs.mkdirSync("divulgar", { recursive: true }); fs.writeFileSync(ARQ, hoje + "\n") }
+  if (erros || !feitas) process.exit(1);
 }
-async function postar(fotos, fb, ig, comInsta) {  // Instagram só na 1ª Página (F Costa)
-  const eu = await api("/me", { fields: "id,name,instagram_business_account" }, "GET");
-  console.log("Página: " + eu.name);
+async function postar(pg, fotos, fb, ig) {
+  console.log("Página: " + pg.nome);
   // Facebook: sobe as fotos sem publicar e depois faz um post único com todas
-  const ids = []; for (const u of fotos) { try { ids.push((await api("/" + eu.id + "/photos", { url: u, published: "false" })).id) } catch (e) { console.log("foto pulada: " + e.message) } }
+  const ids = []; for (const u of fotos) { try { ids.push((await api("/" + pg.id + "/photos", { url: u, published: "false" })).id) } catch (e) { console.log("foto pulada: " + e.message) } }
   const p = {}; ids.forEach((id, n) => p["attached_media[" + n + "]"] = JSON.stringify({ media_fbid: id }));
-  const post = await api("/" + eu.id + "/feed", { message: fb, ...p });
+  const post = await api("/" + pg.id + "/feed", { message: fb, ...p });
   console.log("✅ Facebook postado: " + post.id);
+  if (!pg.insta) return;
+  const igId = ((await api("/" + pg.id, { fields: "instagram_business_account" }, "GET")).instagram_business_account || {}).id;
   // Instagram: carrossel (ou foto única)
-  if (!comInsta) return;
-  const igId = eu.instagram_business_account && eu.instagram_business_account.id;
-  if (!igId) { console.log("ℹ️ Esta Página não tem Instagram ligado: só o Facebook."); return }
+  if (!igId) { console.log("::warning::Esta Página não tem Instagram ligado: só o Facebook."); return }
   let cont;
   if (fotos.length > 1) { const filhos = []; for (const u of fotos) filhos.push((await api("/" + igId + "/media", { image_url: u, is_carousel_item: "true" })).id);
     cont = (await api("/" + igId + "/media", { media_type: "CAROUSEL", children: filhos.join(","), caption: ig })).id }
@@ -88,4 +94,4 @@ async function postar(fotos, fb, ig, comInsta) {  // Instagram só na 1ª Págin
   const pub = await api("/" + igId + "/media_publish", { creation_id: cont });
   console.log("✅ Instagram postado: " + pub.id);
 }
-main().catch(e => { console.error("❌ " + e.message); process.exit(1) });
+main().catch(e => { console.error("❌ " + e.message); console.log("::error::" + String(e.message).replace(/EAA[A-Za-z0-9]+/g, "[chave]").slice(0, 900)); process.exit(1) });
