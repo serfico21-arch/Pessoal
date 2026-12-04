@@ -59,10 +59,13 @@ async function main() {
   const fotos = i.fotos.slice(0, 5).map(u => cloud(u, 1080));
   const fb = textoFb(i, v), ig = textoIg(i, v);
   console.log("IMÓVEL DO DIA: " + i.codigo + " · " + i.titulo + "\nFOTOS:\n" + fotos.join("\n") + "\n\n===== FACEBOOK =====\n" + fb + "\n\n===== INSTAGRAM =====\n" + ig + "\n");
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), fs = await import("node:fs"), ARQ = "divulgar/robo-ultimo-dia.txt";
+  if (!TESTE && process.env.GITHUB_EVENT_NAME === "schedule" && fs.existsSync(ARQ) && fs.readFileSync(ARQ, "utf8").trim() === hoje) { console.log("Hoje (" + hoje + ") já foi postado. Nada a fazer."); return }
   if (TESTE) { console.log(TOKEN ? "Só prévia: nada foi postado." : "Sem a chave da Meta ainda: só prévia."); return }
 
   let erros = 0;
   for (const [n, tk] of TOKENS.entries()) { TOKEN = tk; try { await postar(fotos, fb, ig, n === 0) } catch (e) { erros++; console.error("❌ " + e.message) } }
+  if (erros < TOKENS.length) { fs.mkdirSync("divulgar", { recursive: true }); fs.writeFileSync(ARQ, hoje + "\n") }
   if (erros) process.exit(1);
 }
 async function postar(fotos, fb, ig, comInsta) {  // Instagram só na 1ª Página (F Costa)
