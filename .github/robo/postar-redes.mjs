@@ -35,11 +35,15 @@ const ABRE = [
 const FECHA = ["💬 Chama no WhatsApp que eu mando fotos e vídeo:", "📲 Quer visitar? Fale comigo:", "👉 Mais informações no WhatsApp:", "📩 Me chama que eu explico tudo:", "🤝 Agende sua visita:"];
 const limpa = a => a.filter(x => x !== false && x !== 0 && x != null).join("\n").replace(/\n{3,}/g, "\n\n");
 const tag = s => "#" + s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
-function textoFb(i, v) { const assin = CFG.nome + " · " + CFG.creci, ft = feats(i);
-  return limpa([ABRE[v % 5](i), "", "📍 " + onde(i), "💰 " + preco(i), ft && "🛏️ " + ft, "", curta(i, 700), "", "🔗 Fotos e detalhes: " + lk(i, "facebook"), "", FECHA[v % 5] + " " + zap(), "", assin + (i.codigo ? " · Cód. " + i.codigo : "")]) }
+function textoFb(i, v) { const ft = feats(i);
+  return limpa([ABRE[v % 5](i), "📍 " + onde(i) + " · 💰 " + preco(i), ft && "🛏️ " + ft, "",
+    "👉 Fotos e detalhes no site: " + i.link, "💬 WhatsApp: https://wa.me/55" + CFG.whats, "",
+    curta(i, 350), "", CFG.nome + " · " + CFG.creci + (i.codigo ? " · Cód. " + i.codigo : "")]) }
 function textoIg(i, v) { const ft = feats(i), tg = ["#imoveis", i.status === "aluguel" ? "#aluguel" : "#imovelavenda", "#corretordeimoveis", "#casapropria"];
   if (i.bairro) tg.push(tag(i.bairro)); if (i.cidade) tg.push(tag(i.cidade));
-  return limpa([ABRE[v % 5](i), "", "📍 " + onde(i), "💰 " + preco(i), ft && "🛏️ " + ft, "", curta(i, 300), "", FECHA[v % 5] + " " + zap(), "🔗 Link na bio · Cód. " + (i.codigo || ""), "", CFG.nome + " · " + CFG.creci, "", tg.join(" ")]) }
+  return limpa([ABRE[v % 5](i), "📍 " + onde(i) + " · 💰 " + preco(i), ft && "🛏️ " + ft, "",
+    "💬 WhatsApp: (11) 99350-9109", "🔗 Fotos e detalhes: link na bio (Cód. " + (i.codigo || "") + ")", "",
+    curta(i, 300), "", CFG.nome + " · " + CFG.creci, "", tg.join(" ")]) }
 
 async function api(caminho, params = {}, metodo = "POST") {
   const u = new URL(G + caminho); const body = new URLSearchParams({ ...params, access_token: TOKEN });
