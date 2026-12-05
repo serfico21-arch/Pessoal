@@ -137,7 +137,7 @@ a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;co
       <!-- 4 -->
       <div class="card">
         <h2>4 · Fotos</h2>
-        <p class="h">Até 15 fotos. Cada foto ganha um zoom suave e uma melhora leve de luz, cor e nitidez. Legenda é opcional (ex.: Sala, Cozinha, 3 banheiros).</p>
+        <p class="h">Até 15 fotos. Cada foto ganha um zoom suave e uma melhora leve de luz, cor e nitidez. Legenda é opcional (ex.: Sala, Cozinha, 3 banheiros). Se uma foto veio com logo, toque em "Trocar" e escolha a mesma foto do celular.</p>
         <button class="big" id="bFotos">+ Escolher fotos</button>
         <input type="file" id="fFotos" accept="image/*" multiple>
         <p class="h" id="nFotos"></p>
@@ -343,10 +343,13 @@ $('#fFotos').onchange=async e=>{const fs=[...e.target.files].slice(0,Math.max(0,
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function lista(){const L=$('#lista');L.innerHTML='';
   FOTOS.forEach((f,i)=>{const d=document.createElement('div');d.className='ft';
-    d.innerHTML='<img src="'+f.th+'" alt=""><input type="text" maxlength="40" placeholder="Legenda (opcional)" value="'+esc(f.leg)+'"><button title="Subir">↑</button><button title="Descer">↓</button><button title="Tirar">✕</button>';
-    const [inp,b1,b2,b3]=d.querySelectorAll('input,button');inp.oninput=()=>{f.leg=inp.value;redraw()};
+    d.innerHTML='<img src="'+f.th+'" alt=""><input type="text" maxlength="40" placeholder="Legenda (opcional)" value="'+esc(f.leg)+'"><button title="Trocar por outra foto">Trocar</button><button title="Subir">↑</button><button title="Descer">↓</button><button title="Tirar">✕</button>';
+    const [inp,b0,b1,b2,b3]=d.querySelectorAll('input,button');b0.onclick=()=>trocar(i);inp.oninput=()=>{f.leg=inp.value;redraw()};
     b1.onclick=()=>mover(i,-1);b2.onclick=()=>mover(i,1);b3.onclick=()=>{FOTOS.splice(i,1);lista();upd()};L.appendChild(d)});
   $('#nFotos').textContent=FOTOS.length?FOTOS.length+' foto(s). A ordem aqui é a ordem do vídeo.':'Nenhuma foto ainda.'}
+function trocar(i){const f=document.createElement('input');f.type='file';f.accept='image/*';
+  f.onchange=async()=>{const a=f.files[0];if(!a)return;$('#nFotos').textContent='Trocando a foto '+(i+1)+'…';const n=FOTOS.length;await addFoto(a);
+    if(FOTOS.length>n){const nova=FOTOS.pop();nova.leg=FOTOS[i].leg;FOTOS[i]=nova}lista();upd()};f.click()}
 function mover(i,dd){const j=i+dd;if(j<0||j>=FOTOS.length)return;[FOTOS[i],FOTOS[j]]=[FOTOS[j],FOTOS[i]];lista();upd()}
 function cenaFoto(f,i,lt,d,a){const im=f.cv,iw=im.width,ih=im.height,p=lt/d;g.globalAlpha=a;
   if(iw/ih>.8){const sc=H/ih*1.04,dw=iw*sc,ex=dw-W,ini=i%2?.72:.28,fim=i%2?.28:.72,dx=-ex*(ini+(fim-ini)*ease(p));g.drawImage(im,dx,(H-ih*sc)/2,dw,ih*sc)}
@@ -607,17 +610,21 @@ rotulos();refreshT();lista();upd();if(P.lat!=null){miniMapa();carregarMapa()}
 const put=(id,v)=>{if(v==null||v==='')return;const e=$('#'+id);e.value=v;LS(K+id,String(v))};
 async function fotoUrl(u){const r=await fetch(u,{mode:'cors'});if(!r.ok)throw 0;const b=await r.blob();return new File([b],'foto.jpg',{type:b.type||'image/jpeg'})}
 async function puxar(im){pm('Carregando '+(im.codigo||im.titulo)+'…');
-  let end='';try{end=await (await fetch(DB+'/fcosta_imoveis/'+encodeURIComponent(im.id)+'/endereco.json')).json()||''}catch(e){}
+  const crua=k=>fetch(DB+'/fcosta_imoveis/'+encodeURIComponent(im.id)+'/'+k+'.json').then(r=>r.json()).catch(()=>null);
+  const [end0,orig]=await Promise.all([crua('endereco'),crua('fotosOriginais')]);const end=end0||'';
+  /* fotos sem a logo do site: usa as originais guardadas pelo painel; se não houver, usa as do anúncio */
+  const limpas=(Array.isArray(orig)?orig:Object.values(orig||{})).filter(u=>u&&!/supabase\.co\//i.test(u)),semLogo=limpas.length>0;
   put('tipo',im.tipo);put('area',String(im.area||'').replace(/[^\d.,]/g,''));put('q',im.quartos||'');put('b',im.banheiros||'');put('v',im.vagas||'');put('cod',im.codigo);
   put('bairro',im.bairro);put('regiao',im.cidade);
   const ende=[end,im.bairro,im.cidade].filter(Boolean).join(', ');if(ende){put('end',ende)}
   refreshT();rotulos();
-  FOTOS.length=0;lista();const fs=(im.fotos&&im.fotos.length?im.fotos:[im.capa]).filter(Boolean).slice(0,15);let ok=0;
+  FOTOS.length=0;lista();const fs=(semLogo?limpas:(im.fotos&&im.fotos.length?im.fotos:[im.capa])).filter(Boolean).slice(0,15);let ok=0;
   for(let i=0;i<fs.length;i++){pm('Baixando foto '+(i+1)+' de '+fs.length+'…');try{await addFoto(await fotoUrl(fs[i]));ok++}catch(e){}}
   lista();upd();
   pm('Pronto: '+(im.codigo||im.titulo)+'. '+ok+' foto(s) carregada(s).'+(end?' Endereço preenchido, buscando no mapa…':' Este imóvel não tem endereço no painel: digite no passo 1.'));
   if(ende)await achar();
-  if(end)pm('Pronto: '+(im.codigo||im.titulo)+'. '+ok+' foto(s). Confira o telhado no mapa do passo 1.')}
+  if(end)pm('Pronto: '+(im.codigo||im.titulo)+'. '+ok+' foto(s). Confira o telhado no mapa do passo 1.');
+  if(!semLogo)pm($('#pMsg').textContent+' Atenção: este imóvel não tem as fotos originais guardadas no painel, então as fotos podem vir com a logo do site. Se vierem, escolha as fotos do celular no passo 4.')}
 $('#bPainel').onclick=()=>{if(!window.FCImoveis)return pm('Não consegui abrir o Painel ADM. Confira a internet e recarregue a página.');FCImoveis.escolher(im=>puxar(im).catch(()=>pm('Algo deu errado ao puxar o imóvel. Tente de novo.')))};
 })();
 </script>
