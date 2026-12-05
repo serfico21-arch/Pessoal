@@ -105,7 +105,17 @@ a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;co
       </div>
       <!-- 3 -->
       <div class="card">
-        <h2>3 · Vídeo da fachada <span class="h">(opcional)</span></h2>
+        <h2>3 · Fachada</h2>
+        <p class="h"><b>Sem vídeo?</b> O editor pega a foto da frente do imóvel no Google Street View (precisa da chave do Google Maps, uma vez só).</p>
+        <label>Chave do Google Maps <span class="h">(com "Street View Static API" ativada)</span></label>
+        <input type="password" id="gkey" placeholder="AIza..." autocomplete="off">
+        <button class="big" id="bSV" style="margin-top:8px">Buscar fachada no Street View</button>
+        <p class="h" id="svMsg"></p>
+        <div id="svBox" style="display:none"><img id="svImg" alt="Fachada" style="width:100%;max-width:420px;border-radius:12px;display:block">
+          <div class="line" style="margin-top:8px"><button id="svE">◀ Virar</button><button id="svD">Virar ▶</button><button id="svX">Não usar</button></div>
+          <p class="h">Vire até a frente do imóvel aparecer no meio.</p></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <h2>Ou vídeo da fachada <span class="h">(opcional, tem preferência)</span></h2>
         <p class="h">Um vídeo curto da rua ou da frente do imóvel, gravado em pé. O som dele não entra.</p>
         <div class="line"><button id="bVid">Escolher vídeo</button><button id="xVid" style="display:none">Remover</button><span class="h" id="vName"></span></div>
         <input type="file" id="fVid" accept="video/*">
@@ -243,7 +253,7 @@ function miniMapa(){const c=$('#mini'),x=c.getContext('2d'),N=c.width;if(P.lat==
   for(let tx=Math.floor((cx-N/2)/256);tx<=Math.floor((cx+N/2)/256);tx++)for(let ty=Math.floor((cy-N/2)/256);ty<=Math.floor((cy+N/2)/256);ty++){
     const t=tile(MZ,tx,ty);if(t.ok)x.drawImage(t.im,Math.round(tx*256-cx+N/2),Math.round(ty*256-cy+N/2));else if(!t.err&&!t.w){t.w=1;t.p.then(miniMapa)}}
   x.lineWidth=5;x.strokeStyle=OURO;x.beginPath();x.arc(N/2,N/2,26,0,Math.PI*2);x.stroke();x.fillStyle='#ff3b30';x.beginPath();x.arc(N/2,N/2,6,0,Math.PI*2);x.fill()}
-function marcar(lat,lng){P.lat=+lat;P.lng=+lng;LS(K+'pt',JSON.stringify(P));mapPromise=null;miniMapa();upd();carregarMapa()}
+function marcar(lat,lng){P.lat=+lat;P.lng=+lng;if(SV.im){SV.im=null;$('#svBox').style.display='none';$('#svMsg').textContent='O ponto mudou: busque a fachada de novo.'}LS(K+'pt',JSON.stringify(P));mapPromise=null;miniMapa();upd();carregarMapa()}
 $('#mini').onclick=e=>{const c=e.currentTarget,r=c.getBoundingClientRect(),k=c.width/r.width,[cx,cy]=wpx(P.lat,P.lng,MZ);
   const [la,ln]=wll(cx+((e.clientX-r.left)*k-c.width/2),cy+((e.clientY-r.top)*k-c.height/2),MZ);marcar(la,ln);$('#mapMsg').textContent='Ponto marcado.'};
 $('#mMais').onclick=()=>{MZ=Math.min(19,MZ+1);miniMapa()};$('#mMenos').onclick=()=>{MZ=Math.max(14,MZ-1);miniMapa()};
@@ -332,16 +342,35 @@ function cenaFinal(lt,a,t){g.globalAlpha=a;g.fillStyle='#0C0C0C';g.fillRect(0,0,
 /* ---------- linha do tempo ---------- */
 function plano(){const s=[];let t=0;const add=(k,d,o)=>{const st=s.length?t-X:0;s.push(Object.assign({k,st,d},o||{}));t=st+d};
   if(P.lat!=null&&!mapFail)add('aer',A_DUR);
-  if(VID&&VIDok)add('fac',Math.min(+$('#fachDur').value,VID.duration||99));
+  if(VID&&VIDok)add('fac',Math.min(+$('#fachDur').value,VID.duration||99));else if(SV.im)add('sv',+$('#fachDur').value);
   const fd=+$('#fotoDur').value;FOTOS.forEach((f,i)=>add('foto',fd,{f,i}));
   add('fim',FIM_DUR);return s}
 function total(){const l=SEG[SEG.length-1];return l?l.st+l.d:0}
 function draw(t){g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
   for(let n=0;n<SEG.length;n++){const s=SEG[n];if(t<s.st||t>s.st+s.d)continue;const lt=t-s.st,a=n===0?Math.min(1,lt/.8):Math.min(1,lt/X);
-    g.save();if(s.k==='aer')cenaAerea(lt,a,t);else if(s.k==='fac')cenaFachada(lt,s.d,a);else if(s.k==='foto')cenaFoto(s.f,s.i,lt,s.d,a);else cenaFinal(lt,a,t);g.restore()}
+    g.save();if(s.k==='aer')cenaAerea(lt,a,t);else if(s.k==='fac')cenaFachada(lt,s.d,a);else if(s.k==='sv')cenaSV(lt,s.d,a);else if(s.k==='foto')cenaFoto(s.f,s.i,lt,s.d,a);else cenaFinal(lt,a,t);g.restore()}
   const fin=SEG[SEG.length-1],fa=t>=fin.st?Math.min(1,(t-fin.st)/X):0;
   if(LOGO.naturalWidth&&fa<1){g.globalAlpha=.5*(1-fa);g.drawImage(LOGO,W-152,34,118,118)}
   const T=total();if(t>T-.8){g.globalAlpha=Math.min(1,(t-(T-.8))/.8);g.fillStyle='#000';g.fillRect(0,0,W,H)}g.globalAlpha=1}
+/* ---------- fachada pelo Google Street View ---------- */
+const SV={im:null,pano:null,head:0,ll:null};
+{const k=LS(K+'gkey');if(k)$('#gkey').value=k;$('#gkey').oninput=()=>LS(K+'gkey',val('gkey'))}
+function rumo(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return(Math.atan2(y,x)/r+360)%360}
+function svFoto(){const m=$('#svMsg');m.textContent='Carregando a foto…';const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{SV.im=im;$('#svImg').src=im.src;$('#svBox').style.display='';m.textContent='Fachada do Street View pronta. Ela entra no vídeo depois da vista aérea.';upd()};
+  im.onerror=()=>{m.textContent='A foto não carregou. Confira se a chave tem a "Street View Static API" ativada.'};
+  im.src='https://maps.googleapis.com/maps/api/streetview?size=640x640&pano='+encodeURIComponent(SV.pano)+'&heading='+Math.round(SV.head)+'&fov=80&pitch=6&key='+encodeURIComponent(val('gkey'))}
+async function buscarSV(){const m=$('#svMsg');if(P.lat==null)return m.textContent='Primeiro ache o imóvel no mapa (passo 1).';if(!val('gkey'))return m.textContent='Cole a chave do Google Maps acima.';
+  m.textContent='Procurando a rua no Street View…';
+  try{const j=await (await fetch('https://maps.googleapis.com/maps/api/streetview/metadata?source=outdoor&radius=60&location='+P.lat+','+P.lng+'&key='+encodeURIComponent(val('gkey')))).json();
+    if(j.status!=='OK'){m.textContent=j.status==='ZERO_RESULTS'?'O Street View não tem foto desta rua. Use um vídeo da fachada.':'O Google recusou: '+(j.error_message||j.status)+'. Confira a chave.';return}
+    SV.pano=j.pano_id;SV.ll=[j.location.lat,j.location.lng];SV.head=rumo(SV.ll,[P.lat,P.lng]);svFoto()}catch(e){m.textContent='Sem conexão com o Google. Tente de novo.'}}
+$('#bSV').onclick=buscarSV;$('#svE').onclick=()=>{SV.head=(SV.head+340)%360;svFoto()};$('#svD').onclick=()=>{SV.head=(SV.head+20)%360;svFoto()};
+$('#svX').onclick=()=>{SV.im=null;$('#svBox').style.display='none';$('#svMsg').textContent='';upd()};
+function cenaSV(lt,d,a){const im=SV.im,p=lt/d,sw=360,sh=640,sx=140+(ease(p)-.5)*120,z=1+.06*p;g.globalAlpha=a;
+  const cw=sw/z,ch=sh/z;g.drawImage(im,sx+(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,W,H);
+  sombraBaixo(a);rotuloCaps((val('tipo')||'Imóvel')+' à venda',lt,.3,d-.2,a,H*.79);if(val('bairro'))rotuloSerif(val('bairro'),lt,.3,d-.2,a,H*.79+58);
+  g.globalAlpha=a*.85;g.font='400 16px '+SANS;g.fillStyle='#fff';g.textAlign='left';g.shadowColor='#000';g.shadowBlur=4;g.fillText('Imagem: Google Street View',18,H-20);g.shadowBlur=0}
 function segFac(){return SEG.find(s=>s.k==='fac')}
 function redraw(){if(playing||recording)return;const s=segFac();
   if(s&&tcur>=s.st&&tcur<=s.st+s.d){const lt=Math.min(tcur-s.st,(VID.duration||1)-.05);if(Math.abs(VID.currentTime-lt)>.05){VID.currentTime=Math.max(0,lt);return}}draw(tcur)}
