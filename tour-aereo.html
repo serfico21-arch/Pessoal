@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  VERSÃO 32 (05/12/2026) — Central FCosta · Tour Aéreo. Anterior: 31.
-  Novidades da 32: zoom mais fundo no telhado, giro do mapa até a fachada, satélite do Google no close, botões para pegar as chaves.
+  VERSÃO 33 (05/12/2026) — Central FCosta · Tour Aéreo. Anterior: 32.
+  Novidades da 33: mapa pequeno do editor abre perto do telhado, com mãozinha (arrastar), zoom, giro e bússola. Da 32: zoom mais fundo no telhado, giro do mapa até a fachada, satélite do Google no close, botões para pegar as chaves.
   AJUDA — tour-aereo.html (FCosta Corretor)
   O que faz: monta o vídeo do imóvel no formato do tour aéreo do FCV006.
   Ordem do vídeo: vista de satélite descendo até o telhado (com círculo, bem de perto) → (com a chave do Google, o close do telhado usa o satélite do Google) → o mapa gira até a rua ficar de frente e a imagem se funde na fachada → vídeo da fachada → fotos com zoom suave → final com logo, tipo, metragem e WhatsApp piscando.
@@ -51,7 +51,7 @@ button,.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-we
 .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tri label{margin-top:6px}
 .ck{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--ink);font-size:15px}
-#mini{width:100%;max-width:420px;aspect-ratio:1;display:block;border-radius:12px;background:#222;cursor:crosshair;touch-action:manipulation}
+#mini{width:100%;max-width:560px;aspect-ratio:1;display:block;border-radius:12px;background:#222;cursor:grab;touch-action:none;user-select:none}
 .ft{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .ft img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
 .ft input{flex:1;min-width:0}
@@ -90,10 +90,10 @@ a.kbtn{display:block;text-align:center;text-decoration:none;background:#4285F4;c
         <button class="big" id="bAchar">Achar no mapa</button>
         <p id="mapMsg"></p>
         <div id="mapBox" style="display:none">
-          <canvas id="mini" width="600" height="600"></canvas>
-          <div class="line" style="margin-top:8px"><button id="mMenos">− Afastar</button><button id="mMais">+ Aproximar</button></div>
+          <canvas id="mini" width="720" height="720"></canvas>
+          <div class="line" style="margin-top:8px"><button id="mMenos">− Afastar</button><button id="mMais">+ Aproximar</button><button id="mGE">↺ Girar</button><button id="mGD">↻ Girar</button><button id="mNorte">🧭 Norte</button><button id="mCentro">🎯 Centralizar</button></div>
           <div class="line" style="margin-top:8px"><button id="mTel" class="on">🏠 Tocar no telhado</button><button id="mRua">🛣 Tocar na rua</button><button id="mRuaX">Sem rota</button></div>
-          <p class="h">A descida no vídeo é automática. Se o mapa estiver errado ou desatualizado, toque em "Tocar no telhado" e depois no imóvel certo. Para a rotinha dourada, toque em "Tocar na rua" e depois no ponto da rua em frente ao imóvel (o ponto azul). Se você buscar a fachada no Street View, o ponto da rua é marcado sozinho.</p>
+          <p class="h">✋ Arraste o mapa para mexer. Aproxime com o + , com a roda do mouse ou com dois dedos (pinça); gire com ↺ ↻ ou girando os dois dedos. A bússola mostra onde fica o norte. O mapa já abre perto do telhado. A descida no vídeo é automática. Se o mapa estiver errado ou desatualizado, toque em "Tocar no telhado" e depois no imóvel certo. Para a rotinha dourada, toque em "Tocar na rua" e depois no ponto da rua em frente ao imóvel (o ponto azul). Se você buscar a fachada no Street View, o ponto da rua é marcado sozinho.</p>
         </div>
       </div>
       <!-- 2 -->
@@ -190,7 +190,7 @@ a.kbtn{display:block;text-align:center;text-decoration:none;background:#4285F4;c
     </div>
   </div>
 </div>
-<p style="text-align:center;font-size:12px;color:#9AA7BA;opacity:.7;margin:0 0 24px">Central FCosta · Tour Aéreo · versão 32</p>
+<p style="text-align:center;font-size:12px;color:#9AA7BA;opacity:.7;margin:0 0 24px">Central FCosta · Tour Aéreo · versão 33</p>
 <script>
 const $=s=>document.querySelector(s);
 const LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
@@ -254,7 +254,7 @@ function carregarMapa(onP){const k=P.lat+','+P.lng+','+val('gkey');if(mapPromise
     for(let i=0;i<=N;i++){const {z,ang}=camA(i/N),L=nivel(z);cobre(z,ang,L,(x,y)=>set.set(L+'/'+x+'/'+y,[L,x,y]));if(L>=19)cobre(z,ang,L-1,(x,y)=>set.set((L-1)+'/'+x+'/'+y,[L-1,x,y]))}
     const lista=[...set.values()];let i=0,feitos=0,ruins=0;
     return Promise.all(Array.from({length:8},async()=>{while(i<lista.length){const [L,x,y]=lista[i++];const t=await tile(L,x,y).p;if(t.err&&L<=19)ruins++;feitos++;if(onP)onP(feitos,lista.length);if(feitos%20===0)redraw()}}))
-      .then(()=>({n:lista.length,ruins}))}).then(r=>{mapFail=r.ruins>r.n*.5;redraw();return r});
+      .then(()=>({n:lista.length,ruins}))}).then(r=>{mapFail=r.ruins>r.n*.5;redraw();miniMapa();return r});
   return mapPromise}
 function nivelMapa(z,ang,L){const {s,cx,cy}=cobre(z,ang,L,()=>{});g.save();g.scale(s,s);
   cobre(z,ang,L,(x,y)=>{const t=TC.get(L+'/'+x+'/'+y);if(t&&t.ok)g.drawImage(t.im,x*256-cx,y*256-cy,256.6,256.6)});g.restore()}
@@ -287,21 +287,48 @@ function rotuloSerif(txt,lt,ini,fim,a,y){const k=janela(lt,ini,fim);if(!k)return
   g.globalAlpha=a*k;caber(txt,'600 #px '+SERIF,50,W-70);g.textAlign='center';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=14;g.fillText(txt,W/2,y);g.shadowBlur=0}
 function sombraBaixo(a){g.globalAlpha=a;const gr=g.createLinearGradient(0,H*.6,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.65)');g.fillStyle=gr;g.fillRect(0,H*.6,W,H*.4)}
 
-/* ---------- mapa pequeno para marcar o telhado ---------- */
-let MZ=18;
-function miniMapa(){const c=$('#mini'),x=c.getContext('2d'),N=c.width;if(P.lat==null)return;$('#mapBox').style.display='';
-  const [cx,cy]=wpx(P.lat,P.lng,MZ);x.fillStyle='#222';x.fillRect(0,0,N,N);
-  for(let tx=Math.floor((cx-N/2)/256);tx<=Math.floor((cx+N/2)/256);tx++)for(let ty=Math.floor((cy-N/2)/256);ty<=Math.floor((cy+N/2)/256);ty++){
-    const t=tile(MZ,tx,ty);if(t.ok)x.drawImage(t.im,Math.round(tx*256-cx+N/2),Math.round(ty*256-cy+N/2));else if(!t.err&&!t.w){t.w=1;t.p.then(miniMapa)}}
-  if(RUA.lat!=null){const [rx,ry]=wpx(RUA.lat,RUA.lng,MZ),px=rx-cx+N/2,py=ry-cy+N/2;x.lineWidth=4;x.strokeStyle=OURO;x.setLineDash([12,8]);x.beginPath();x.moveTo(px,py);x.lineTo(N/2,N/2);x.stroke();x.setLineDash([]);
+/* ---------- mapa pequeno para marcar o telhado: arrastar, zoom, giro e bússola ---------- */
+const MV={lat:null,lng:null,z:20.5,r:0},ZMIN=14,ZMAX=22.5;let mmq=0;
+const mmClamp=z=>Math.max(ZMIN,Math.min(ZMAX,z));
+function miniMapa(){if(P.lat==null)return;$('#mapBox').style.display='';if(MV.lat==null){MV.lat=P.lat;MV.lng=P.lng}if(mmq)return;mmq=requestAnimationFrame(()=>{mmq=0;mmDesenhar()})}
+function mmDesenhar(){const c=$('#mini'),x=c.getContext('2d'),N=c.width,z=MV.z,L=Math.max(2,Math.min(Math.max(19,LMAX),Math.round(z))),[cx,cy]=wpx(MV.lat,MV.lng,z);
+  x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.fillStyle='#222';x.fillRect(0,0,N,N);
+  const nivel=LL=>{const sL=2**(z-LL),[ax,ay]=wpx(MV.lat,MV.lng,LL),RR=N*.72/sL;x.save();x.translate(N/2,N/2);x.rotate(MV.r);x.scale(sL,sL);
+    for(let tx=Math.floor((ax-RR)/256);tx<=Math.floor((ax+RR)/256);tx++)for(let ty=Math.floor((ay-RR)/256);ty<=Math.floor((ay+RR)/256);ty++){
+      const t=tile(LL,tx,ty);if(t.ok)x.drawImage(t.im,tx*256-ax,ty*256-ay,256.6,256.6);else if(!t.err&&!t.w){t.w=1;t.p.then(()=>{t.w=0;miniMapa()})}}x.restore()};
+  if(L>2)nivel(L-1);nivel(L);
+  const sp=(lat,lng)=>{const [wx,wy]=wpx(lat,lng,z),dx=wx-cx,dy=wy-cy,co=Math.cos(MV.r),si=Math.sin(MV.r);return[N/2+dx*co-dy*si,N/2+dx*si+dy*co]};
+  if(GIM&&z>20){const [gx,gy]=sp(P.lat,P.lng),s2=2**(z-21);x.save();x.translate(gx,gy);x.rotate(MV.r);x.scale(s2,s2);x.globalAlpha=Math.min(1,(z-20)/.5);x.drawImage(GIM,-640,-640,1280,1280);x.restore()}
+  const [hx,hy]=sp(P.lat,P.lng);
+  if(RUA.lat!=null){const [px,py]=sp(RUA.lat,RUA.lng);x.lineWidth=4;x.strokeStyle=OURO;x.setLineDash([12,8]);x.beginPath();x.moveTo(px,py);x.lineTo(hx,hy);x.stroke();x.setLineDash([]);
     x.fillStyle='#fff';x.beginPath();x.arc(px,py,10,0,Math.PI*2);x.fill();x.fillStyle='#1e88e5';x.beginPath();x.arc(px,py,7,0,Math.PI*2);x.fill()}
-  x.lineWidth=5;x.strokeStyle=OURO;x.beginPath();x.arc(N/2,N/2,26,0,Math.PI*2);x.stroke();x.fillStyle='#ff3b30';x.beginPath();x.arc(N/2,N/2,6,0,Math.PI*2);x.fill()}
-function marcar(lat,lng){P.lat=+lat;P.lng=+lng;if(SV.im){SV.im=SV.rua=null;$('#svBox').style.display='none';$('#svMsg').textContent='O ponto mudou: busque a fachada de novo.'}LS(K+'pt',JSON.stringify(P));mapPromise=null;miniMapa();upd();carregarMapa()}
-$('#mini').onclick=e=>{const c=e.currentTarget,r=c.getBoundingClientRect(),k=c.width/r.width,[cx,cy]=wpx(P.lat,P.lng,MZ);
-  const [la,ln]=wll(cx+((e.clientX-r.left)*k-c.width/2),cy+((e.clientY-r.top)*k-c.height/2),MZ);if(modoMapa==='rua'){setRua(la,ln,true);$('#mapMsg').textContent='Ponto da rua marcado. A rotinha vai da bolinha azul até o telhado.'}else{marcar(la,ln);$('#mapMsg').textContent='Telhado marcado.'}};
+  x.lineWidth=5;x.strokeStyle=OURO;x.shadowColor='#000';x.shadowBlur=6;x.beginPath();x.arc(hx,hy,28,0,Math.PI*2);x.stroke();x.shadowBlur=0;x.fillStyle='#ff3b30';x.beginPath();x.arc(hx,hy,6,0,Math.PI*2);x.fill();
+  /* bússola: a seta vermelha aponta o norte */
+  const bx=N-52,by=52,nx=Math.sin(MV.r),ny=-Math.cos(MV.r);x.fillStyle='#000a';x.beginPath();x.arc(bx,by,34,0,Math.PI*2);x.fill();
+  x.lineWidth=5;x.lineCap='round';x.strokeStyle='#ff3b30';x.beginPath();x.moveTo(bx,by);x.lineTo(bx+nx*24,by+ny*24);x.stroke();x.strokeStyle='#fff';x.beginPath();x.moveTo(bx,by);x.lineTo(bx-nx*20,by-ny*20);x.stroke();
+  x.fillStyle='#fff';x.font='700 18px '+SANS;x.textAlign='center';x.textBaseline='middle';x.fillText('N',bx+nx*44*.72,by+ny*44*.72);x.textBaseline='alphabetic'}
+function marcar(lat,lng,keep){P.lat=+lat;P.lng=+lng;if(!keep||MV.lat==null){MV.lat=P.lat;MV.lng=P.lng;MV.z=20.5;MV.r=0}if(SV.im){SV.im=SV.rua=null;$('#svBox').style.display='none';$('#svMsg').textContent='O ponto mudou: busque a fachada de novo.'}LS(K+'pt',JSON.stringify(P));mapPromise=null;miniMapa();upd();carregarMapa()}
+{const c=$('#mini'),ptr=new Map();let g0=null,mov=0;
+  const pos=e=>{const r=c.getBoundingClientRect(),k=c.width/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
+  const toLL=(u,v)=>{const N=c.width,[cx,cy]=wpx(MV.lat,MV.lng,MV.z),a=-MV.r,dx=u-N/2,dy=v-N/2,co=Math.cos(a),si=Math.sin(a);return wll(cx+dx*co-dy*si,cy+dx*si+dy*co,MV.z)};
+  const dois=()=>{const [a,b]=[...ptr.values()];return{d:Math.hypot(b.u-a.u,b.v-a.v)||1,a:Math.atan2(b.v-a.v,b.u-a.u)}};
+  c.addEventListener('pointerdown',e=>{if(P.lat==null)return;try{c.setPointerCapture(e.pointerId)}catch(x){}const [u,v]=pos(e);ptr.set(e.pointerId,{u,v});mov=0;
+    if(ptr.size===2){const q=dois();g0={d:q.d,a:q.a,z:MV.z,r:MV.r}}});
+  c.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o||P.lat==null)return;const [u,v]=pos(e),N=c.width;
+    if(ptr.size===2){o.u=u;o.v=v;const q=dois();if(g0){MV.z=mmClamp(g0.z+Math.log2(q.d/g0.d));MV.r=g0.r+(q.a-g0.a)}mov=99}
+    else{const du=u-o.u,dv=v-o.v;mov+=Math.abs(du)+Math.abs(dv);if(mov>8){const [la,ln]=toLL(N/2-du,N/2-dv);MV.lat=la;MV.lng=ln}o.u=u;o.v=v}
+    miniMapa()});
+  const fim=e=>{const o=ptr.get(e.pointerId);if(!o)return;const um=ptr.size===1;ptr.delete(e.pointerId);g0=null;
+    if(um&&e.type==='pointerup'&&mov<=8&&P.lat!=null){const [u,v]=pos(e),[la,ln]=toLL(u,v);
+      if(modoMapa==='rua'){setRua(la,ln,true);$('#mapMsg').textContent='Ponto da rua marcado. A rotinha vai da bolinha azul até o telhado.'}else{marcar(la,ln,true);$('#mapMsg').textContent='Telhado marcado.'}}
+    if(ptr.size===1){mov=99}};
+  c.addEventListener('pointerup',fim);c.addEventListener('pointercancel',fim);
+  c.addEventListener('wheel',e=>{if(P.lat==null)return;e.preventDefault();MV.z=mmClamp(MV.z-Math.sign(e.deltaY)*.4);miniMapa()},{passive:false})}
 function modo(m){modoMapa=m;$('#mTel').classList.toggle('on',m==='tel');$('#mRua').classList.toggle('on',m==='rua');$('#mapMsg').textContent=m==='rua'?'Agora toque no ponto da rua em frente ao imóvel.':'Agora toque no telhado do imóvel.'}
 $('#mTel').onclick=()=>modo('tel');$('#mRua').onclick=()=>modo('rua');$('#mRuaX').onclick=()=>{setRua(null,null,false);$('#mapMsg').textContent='Sem rotinha no vídeo.'};
-$('#mMais').onclick=()=>{MZ=Math.min(Math.max(19,LMAX),MZ+1);miniMapa()};$('#mMenos').onclick=()=>{MZ=Math.max(14,MZ-1);miniMapa()};
+$('#mMais').onclick=()=>{MV.z=mmClamp(MV.z+.6);miniMapa()};$('#mMenos').onclick=()=>{MV.z=mmClamp(MV.z-.6);miniMapa()};
+$('#mGE').onclick=()=>{MV.r-=Math.PI/12;miniMapa()};$('#mGD').onclick=()=>{MV.r+=Math.PI/12;miniMapa()};$('#mNorte').onclick=()=>{MV.r=0;miniMapa()};
+$('#mCentro').onclick=()=>{if(P.lat==null)return;MV.lat=P.lat;MV.lng=P.lng;MV.z=Math.max(MV.z,20.5);miniMapa()};
 async function achar(mk){$('#sug').style.display='none';const q=val('end'),mm=$('#mapMsg');if(!q)return mm.textContent='Escreva o endereço primeiro.';
   const m=q.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
   if(m){setRua(null,null,false);marcar(m[1],m[2]);mm.textContent='Achei. Confira o telhado no mapa.';return}
