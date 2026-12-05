@@ -363,13 +363,13 @@ async function mlyFoto(){const m=$('#svMsg'),c=MLY.c[MLY.i];m.textContent='Carre
     $('#svBox').style.display='';m.textContent='Rua e fachada do Mapillary prontas ('+(MLY.i+1)+' de '+MLY.c.length+'). Use as setas para trocar de foto.';upd()}
   catch(e){m.textContent='A foto não carregou. Tente de novo ou use outra foto com as setas.'}}
 async function buscarMLY(){const m=$('#svMsg');m.textContent='Procurando fotos da rua no Mapillary…';
-  try{const r=await fetch('https://graph.mapillary.com/images?access_token='+encodeURIComponent(val('gkey'))+'&fields=id,thumb_1024_url,computed_compass_angle,compass_angle,computed_geometry,geometry,is_pano&closeto='+P.lng+','+P.lat+'&radius=60&limit=100');const j=await r.json();
-    if(j.error){m.textContent='O Mapillary recusou: '+(j.error.message||'token inválido')+'. Confira o token.';return}
+  try{const r=await fetch('https://graph.mapillary.com/images?access_token='+encodeURIComponent(val('gkey').replace(/\s+/g,''))+'&fields=id,thumb_1024_url,computed_compass_angle,compass_angle,computed_geometry,geometry,is_pano&closeto='+P.lng+','+P.lat+'&radius=60&limit=100');const j=await r.json();
+    if(j.error){m.textContent='O Mapillary recusou (código '+(j.error.code||r.status)+'): '+(j.error.message||'token inválido')+'. Confira se copiou o token inteiro, do MLY até o fim.';return}
     const L=(j.data||[]).filter(x=>!x.is_pano&&x.thumb_1024_url&&(x.computed_geometry||x.geometry)).map(x=>{const g=(x.computed_geometry||x.geometry).coordinates,a=x.computed_compass_angle!=null?x.computed_compass_angle:x.compass_angle,b=rumo([g[1],g[0]],[P.lat,P.lng]),dx=(P.lng-g[0])*Math.cos(P.lat*Math.PI/180)*111320,dy=(P.lat-g[1])*111320;return{u:x.thumb_1024_url,d:Math.hypot(dx,dy),df:Math.abs(((a-b+540)%360)-180)}});
     if(!L.length){m.textContent='O Mapillary não tem foto desta rua. Use um vídeo da fachada.';return}
     let F=L.filter(x=>x.df<40&&x.d>=6).sort((a,b)=>a.d-b.d);if(!F.length)F=L.slice().sort((a,b)=>a.df-b.df);
     MLY.c=F.slice(0,12);MLY.i=0;MLY.r=L.filter(x=>x.df>=60&&x.df<=120&&x.d<45).sort((a,b)=>a.d-b.d)[0]||null;mlyFoto()}
-  catch(e){m.textContent='Sem conexão com o Mapillary. Tente de novo.'}}
+  catch(e){m.textContent='Não consegui falar com o Mapillary ('+(e&&e.message?e.message:'erro')+'). Confira a internet e o token.'}}
 /* ---------- fachada pelo Google Street View ---------- */
 const SV={im:null,rua:null,pano:null,head:0,ll:null};
 const svURL=h=>'https://maps.googleapis.com/maps/api/streetview?size=640x640&pano='+encodeURIComponent(SV.pano)+'&heading='+Math.round((h+360)%360)+'&fov=80&pitch=6&key='+encodeURIComponent(val('gkey'));
@@ -381,7 +381,7 @@ function svFoto(){const m=$('#svMsg');m.textContent='Carregando a foto…';const
   im.src=svURL(SV.head);
   /* a rua: olhando ao longo da rua, antes de virar para a fachada */
   const ru=new Image();ru.crossOrigin='anonymous';ru.onload=()=>{SV.rua=ru;upd()};ru.onerror=()=>{SV.rua=null};ru.src=svURL(SV.head-80)}
-async function buscarSV(){const m=$('#svMsg');if(P.lat==null)return m.textContent='Primeiro ache o imóvel no mapa (passo 1).';if(!val('gkey'))return m.textContent='Cole o token do Mapillary (MLY...) ou a chave do Google Maps acima.';if(/^MLY\|/.test(val('gkey')))return buscarMLY();if(/^AQ\./.test(val('gkey')))return m.textContent='Essa chave (AQ...) é do AI Studio e não funciona no Street View. Use a chave do Google Cloud, que começa com AIza.';
+async function buscarSV(){const m=$('#svMsg');if(P.lat==null)return m.textContent='Primeiro ache o imóvel no mapa (passo 1).';if(!val('gkey'))return m.textContent='Cole o token do Mapillary (MLY...) ou a chave do Google Maps acima.';if(/^MLY/i.test(val('gkey').replace(/\s+/g,'')))return buscarMLY();if(/^AQ\./.test(val('gkey')))return m.textContent='Essa chave (AQ...) é do AI Studio e não funciona no Street View. Use a chave do Google Cloud, que começa com AIza.';
   m.textContent='Procurando a rua no Street View…';
   try{const j=await (await fetch('https://maps.googleapis.com/maps/api/streetview/metadata?source=outdoor&radius=60&location='+P.lat+','+P.lng+'&key='+encodeURIComponent(val('gkey')))).json();
     if(j.status!=='OK'){m.textContent=j.status==='ZERO_RESULTS'?'O Street View não tem foto desta rua. Use um vídeo da fachada.':'O Google recusou: '+(j.error_message||j.status)+'. Confira a chave.';return}
