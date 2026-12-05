@@ -57,6 +57,9 @@ canvas#cv{width:100%;height:auto;display:block;border-radius:12px;background:#00
 .bar i{display:block;height:100%;width:0;background:var(--gold)}
 video{width:100%;border-radius:12px;margin-top:10px;background:#000}
 a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;color:#06280f;margin-top:8px;line-height:22px}
+#sug{position:absolute;left:0;right:0;top:100%;z-index:5;background:#0B111A;border:1px solid var(--line);border-radius:10px;margin-top:4px;overflow:hidden;display:none}
+#sug button{display:block;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:400;padding:12px}
+#sug button:hover{background:#ffffff14}
 #msg,#mapMsg{color:var(--gold);font-size:15px}
 </style>
 </head>
@@ -69,14 +72,14 @@ a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;co
       <div class="card">
         <h2>1 · Onde fica o imóvel</h2>
         <label>Endereço <span class="h">(só para achar no mapa, não aparece no vídeo)</span></label>
-        <input type="text" id="end" placeholder="Rua, número, bairro, cidade" autocomplete="off">
+        <div style="position:relative"><input type="text" id="end" placeholder="Digite: rua, número, bairro, cidade" autocomplete="off"><div id="sug"></div></div>
         <p class="h">Também serve um link do Google Maps ou as coordenadas (ex.: -23.510, -46.365).</p>
         <button class="big" id="bAchar">Achar no mapa</button>
         <p id="mapMsg"></p>
         <div id="mapBox" style="display:none">
           <canvas id="mini" width="600" height="600"></canvas>
           <div class="line" style="margin-top:8px"><button id="mMenos">− Afastar</button><button id="mMais">+ Aproximar</button></div>
-          <p class="h">Toque em cima do telhado do imóvel para marcar certinho. O círculo do vídeo fica nesse ponto.</p>
+          <p class="h">A descida no vídeo é automática, do alto até a aproximação máxima sobre o telhado e a rua. Só toque no telhado aqui se o ponto vermelho não estiver em cima do imóvel.</p>
         </div>
       </div>
       <!-- 2 -->
@@ -196,8 +199,9 @@ function tile(z,x,y){const k=z+'/'+x+'/'+y;let t=TC.get(k);if(t)return t;
   TC.set(k,t);return t}
 function wpx(lat,lng,z){const n=256*2**z,s=Math.sin(lat*Math.PI/180);return[(lng+180)/360*n,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n]}
 function wll(x,y,z){const n=256*2**z;return[Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,x/n*360-180]}
-const Z0=11.6,Z1=19.35,ease=x=>-(Math.cos(Math.PI*x)-1)/2;
-function camA(p){const e=p<.8?ease(p/.8):1;return{z:Z0+(Z1-Z0)*e+(p>.8?(p-.8)/.2*.15:0),ang:(1-e)*-14*Math.PI/180}}
+/* descida automática até o zoom máximo do satélite (19) e depois zoom digital sobre o telhado e a rua */
+const Z0=11.6,Z1=20,ease=x=>-(Math.cos(Math.PI*x)-1)/2;
+function camA(p){const e=p<.8?ease(p/.8):1;return{z:Z0+(Z1-Z0)*e+(p>.8?(p-.8)/.2*.3:0),ang:(1-e)*-14*Math.PI/180}}
 function cobre(z,ang,L,fn){const s=2**(z-L),[cx,cy]=wpx(P.lat,P.lng,L),c=Math.abs(Math.cos(ang)),si=Math.abs(Math.sin(ang)),hw=(W/2*c+H/2*si)/s,hh=(W/2*si+H/2*c)/s;
   for(let x=Math.floor((cx-hw)/256);x<=Math.floor((cx+hw)/256);x++)for(let y=Math.floor((cy-hh)/256);y<=Math.floor((cy+hh)/256);y++)fn(x,y);return{s,cx,cy}}
 const nivel=z=>Math.max(2,Math.min(19,Math.round(z)));
@@ -215,7 +219,7 @@ function cenaAerea(lt,a,t){const p=lt/A_DUR,{z,ang}=camA(p),L=nivel(z);
   g.globalAlpha=a;g.fillStyle='#1b1f1b';g.fillRect(0,0,W,H);
   g.save();g.translate(W/2,H/2);g.rotate(ang);if(L>2)nivelMapa(z,ang,L-1);nivelMapa(z,ang,L);g.restore();
   // círculo no telhado
-  if(p>.74){const k=Math.min(1,(p-.74)/.06),mpp=156543.03*Math.cos(P.lat*Math.PI/180)/2**z,r=Math.max(60,15/mpp)*(1+.06*Math.sin(t*5));
+  if(p>.74){const k=Math.min(1,(p-.74)/.06),mpp=156543.03*Math.cos(P.lat*Math.PI/180)/2**z,r=Math.max(70,12/mpp)*(1+.06*Math.sin(t*5));
     g.globalAlpha=a*k;g.shadowColor='#000a';g.shadowBlur=14;g.lineWidth=7;g.strokeStyle=OURO;g.beginPath();g.arc(W/2,H/2,r,0,Math.PI*2);g.stroke();
     g.shadowBlur=0;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(W/2,H/2,r+7,0,Math.PI*2);g.stroke()}
   // textos
@@ -243,11 +247,11 @@ function marcar(lat,lng){P.lat=+lat;P.lng=+lng;LS(K+'pt',JSON.stringify(P));mapP
 $('#mini').onclick=e=>{const c=e.currentTarget,r=c.getBoundingClientRect(),k=c.width/r.width,[cx,cy]=wpx(P.lat,P.lng,MZ);
   const [la,ln]=wll(cx+((e.clientX-r.left)*k-c.width/2),cy+((e.clientY-r.top)*k-c.height/2),MZ);marcar(la,ln);$('#mapMsg').textContent='Ponto marcado.'};
 $('#mMais').onclick=()=>{MZ=Math.min(19,MZ+1);miniMapa()};$('#mMenos').onclick=()=>{MZ=Math.max(14,MZ-1);miniMapa()};
-async function achar(){const q=val('end'),mm=$('#mapMsg');if(!q)return mm.textContent='Escreva o endereço primeiro.';
+async function achar(mk){$('#sug').style.display='none';const q=val('end'),mm=$('#mapMsg');if(!q)return mm.textContent='Escreva o endereço primeiro.';
   const m=q.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
   if(m){marcar(m[1],m[2]);mm.textContent='Achei. Confira o telhado no mapa.';return}
   mm.textContent='Procurando…';let ok=false,bai='',reg='';
-  try{const r=await fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=BRA&outFields=*&SingleLine='+encodeURIComponent(q));
+  try{const r=await fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=BRA&outFields=*&SingleLine='+encodeURIComponent(q)+(typeof mk==='string'?'&magicKey='+encodeURIComponent(mk):''));
     const j=await r.json(),c=j.candidates&&j.candidates[0];
     if(c){const at=c.attributes||{};marcar(c.location.y,c.location.x);ok=true;bai=[at.Nbrhd||at.Neighborhood,at.District].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');reg=at.City||at.Subregion||''}}catch(e){}
   if(!ok)try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&addressdetails=1&q='+encodeURIComponent(q));
@@ -256,7 +260,17 @@ async function achar(){const q=val('end'),mm=$('#mapMsg');if(!q)return mm.textCo
   if(!val('bairro')&&bai){$('#bairro').value=bai;LS(K+'bairro',bai)}
   if(!val('regiao')&&reg){$('#regiao').value=reg;LS(K+'regiao',reg)}
   refreshT();upd();mm.textContent='Achei. Confira no mapa e toque no telhado se precisar ajustar.'}
-$('#bAchar').onclick=achar;$('#end').addEventListener('keydown',e=>{if(e.key==='Enter')achar()});
+$('#bAchar').onclick=()=>achar();$('#end').addEventListener('keydown',e=>{if(e.key==='Enter')achar()});
+/* sugestões enquanto digita (igual ao Google Maps) */
+let sugT=null,sugN=0;
+$('#end').addEventListener('input',()=>{clearTimeout(sugT);const q=val('end');if(q.length<4||/-?\d{1,2}\.\d{3,}\s*,/.test(q)){$('#sug').style.display='none';return}
+  sugT=setTimeout(async()=>{const n=++sugN;let L=[];
+    try{const j=await (await fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?f=json&countryCode=BRA&maxSuggestions=6&text='+encodeURIComponent(q))).json();L=(j.suggestions||[]).map(x=>({t:x.text,k:x.magicKey}))}catch(e){}
+    if(!L.length)try{const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=br&q='+encodeURIComponent(q))).json();L=j.map(x=>({t:x.display_name,ll:[x.lat,x.lon]}))}catch(e){}
+    if(n!==sugN)return;const box=$('#sug');box.innerHTML='';
+    L.forEach(o=>{const b=document.createElement('button');b.type='button';b.textContent=o.t;b.onclick=()=>{$('#end').value=o.t;LS(K+'end',o.t);if(o.ll){box.style.display='none';marcar(o.ll[0],o.ll[1]);$('#mapMsg').textContent='Achei. Confira o telhado no mapa.'}else achar(o.k)};box.appendChild(b)});
+    box.style.display=L.length?'block':'none'},350)});
+document.addEventListener('click',e=>{if(!e.target.closest('#sug')&&e.target.id!=='end')$('#sug').style.display='none'});
 
 /* ---------- vídeo da fachada ---------- */
 $('#bVid').onclick=()=>$('#fVid').click();
