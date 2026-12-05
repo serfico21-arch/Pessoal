@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<!--
+  AJUDA — tour-aereo.html (FCosta Corretor)
+  O que faz: monta o vídeo do imóvel no formato do tour aéreo do FCV006.
+  Ordem do vídeo: vista de satélite descendo até o telhado (com círculo) → vídeo da fachada → fotos com zoom suave → final com logo, tipo, metragem e WhatsApp piscando.
+  O endereço serve SÓ para achar o lugar no mapa. Endereço e valor nunca aparecem no vídeo.
+  Fotos: melhora só luz, cor e nitidez (não apaga nem inventa nada).
+  Logo FCosta no canto com 50% de opacidade e grande no final.
+  Narração e música por IA (chave do Google AI Studio), igual ao Tour de Imóveis. Sem música da IA, entra uma música calma feita no próprio aparelho.
+  Satélite: Esri World Imagery (crédito aparece no vídeo). Para mexer: Ctrl+F e procure TURL.
+  Para trocar o zap: Ctrl+F e procure 99350-9109.
+  Resultado: MP4 em pé (720x1280), até 10 MB. Precisa do Google Chrome (celular ou PC) com a tela ligada.
+  Se algo quebrar no GitHub: abra o arquivo > "History" e volte a versão.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="nuvem-sync.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tour Aéreo — FCosta Corretor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B111A;--card:#141E2E;--line:#2a3750;--ink:#EEF1F6;--soft:#9AA7BA;--gold:#E0AA47}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 60px}
+.topo{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.topo img{height:52px}
+h1{font-size:24px;margin:0}
+h2{font-size:18px;margin:0 0 8px;color:var(--gold)}
+.h{color:var(--soft);font-size:14px;margin:4px 0 10px}
+.grid{display:grid;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:1fr 390px}.side{position:sticky;top:12px;align-self:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--soft);margin:10px 0 4px}
+input[type=text],input[type=number],select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0B111A;color:var(--ink);font-size:16px}
+input[type=password],textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0B111A;color:var(--ink);font:inherit;font-size:16px}
+textarea{resize:vertical;min-height:110px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+input[type=file]{display:none}
+button,.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;cursor:pointer;background:#ffffff22;color:#fff;min-height:44px}
+.big{background:var(--gold);color:#1a1305;width:100%;font-size:17px}
+.big:disabled,button:disabled{opacity:.5}
+.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tri label{margin-top:6px}
+.ck{display:flex;gap:8px;align-items:center;margin:10px 0;color:var(--ink);font-size:15px}
+#mini{width:100%;max-width:420px;aspect-ratio:1;display:block;border-radius:12px;background:#222;cursor:crosshair;touch-action:manipulation}
+.ft{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.ft img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
+.ft input{flex:1;min-width:0}
+.ft button{min-height:40px;padding:6px 10px}
+canvas#cv{width:100%;height:auto;display:block;border-radius:12px;background:#000;max-height:76vh;object-fit:contain}
+.bar{height:8px;background:#ffffff22;border-radius:9px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold)}
+video{width:100%;border-radius:12px;margin-top:10px;background:#000}
+a.btn{display:block;text-align:center;text-decoration:none;background:#25D366;color:#06280f;margin-top:8px;line-height:22px}
+#msg,#mapMsg{color:var(--gold);font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo"><img src="sen_fundo_logo.png" alt="FCOSTA"><div><h1>Tour Aéreo</h1><div class="h">Vídeo que desce do satélite até o telhado do imóvel, mostra a fachada e as fotos, e fecha com o seu logo e WhatsApp.</div></div></div>
+  <div class="grid">
+    <div>
+      <!-- 1 -->
+      <div class="card">
+        <h2>1 · Onde fica o imóvel</h2>
+        <label>Endereço <span class="h">(só para achar no mapa, não aparece no vídeo)</span></label>
+        <input type="text" id="end" placeholder="Rua, número, bairro, cidade" autocomplete="off">
+        <p class="h">Também serve um link do Google Maps ou as coordenadas (ex.: -23.510, -46.365).</p>
+        <button class="big" id="bAchar">Achar no mapa</button>
+        <p id="mapMsg"></p>
+        <div id="mapBox" style="display:none">
+          <canvas id="mini" width="600" height="600"></canvas>
+          <div class="line" style="margin-top:8px"><button id="mMenos">− Afastar</button><button id="mMais">+ Aproximar</button></div>
+          <p class="h">Toque em cima do telhado do imóvel para marcar certinho. O círculo do vídeo fica nesse ponto.</p>
+        </div>
+      </div>
+      <!-- 2 -->
+      <div class="card">
+        <h2>2 · Textos do vídeo</h2>
+        <label>Região (aparece na abertura)</label>
+        <input type="text" id="regiao" maxlength="40" placeholder="Ex.: Zona Leste · São Paulo">
+        <label>Bairro (aparece na descida)</label>
+        <input type="text" id="bairro" maxlength="40" placeholder="Ex.: Cidade Kemel · Itaim Paulista">
+        <label>Tipo do imóvel</label>
+        <input type="text" id="tipo" maxlength="30" list="tipos" placeholder="Ex.: Sobrado">
+        <datalist id="tipos"><option>Casa</option><option>Sobrado</option><option>Apartamento</option><option>Terreno</option><option>Casa térrea</option><option>Salão comercial</option><option>Chácara</option><option>Galpão</option></datalist>
+        <label>Metragem (m²)</label>
+        <input type="number" id="area" min="0" inputmode="decimal" placeholder="Ex.: 183">
+        <div class="tri">
+          <div><label>Quartos</label><input type="number" id="q" min="0" inputmode="numeric"></div>
+          <div><label>Banheiros</label><input type="number" id="b" min="0" inputmode="numeric"></div>
+          <div><label>Vagas</label><input type="number" id="v" min="0" inputmode="numeric"></div>
+        </div>
+        <label>Código <span class="h">(só para o nome do arquivo)</span></label>
+        <input type="text" id="cod" maxlength="20" placeholder="Ex.: FCV006">
+        <p class="h">O valor e o endereço nunca aparecem no vídeo.</p>
+      </div>
+      <!-- 3 -->
+      <div class="card">
+        <h2>3 · Vídeo da fachada <span class="h">(opcional)</span></h2>
+        <p class="h">Um vídeo curto da rua ou da frente do imóvel, gravado em pé. O som dele não entra.</p>
+        <div class="line"><button id="bVid">Escolher vídeo</button><button id="xVid" style="display:none">Remover</button><span class="h" id="vName"></span></div>
+        <input type="file" id="fVid" accept="video/*">
+        <label>Tempo da fachada: <b id="fachDurV"></b> s</label>
+        <input type="range" id="fachDur" min="3" max="10" step="0.5" value="5">
+      </div>
+      <!-- 4 -->
+      <div class="card">
+        <h2>4 · Fotos</h2>
+        <p class="h">Até 15 fotos. Cada foto ganha um zoom suave e uma melhora leve de luz, cor e nitidez. Legenda é opcional (ex.: Sala, Cozinha, 3 banheiros).</p>
+        <button class="big" id="bFotos">+ Escolher fotos</button>
+        <input type="file" id="fFotos" accept="image/*" multiple>
+        <p class="h" id="nFotos"></p>
+        <div id="lista"></div>
+        <label>Tempo de cada foto: <b id="fotoDurV"></b> s</label>
+        <input type="range" id="fotoDur" min="2" max="6" step="0.5" value="3">
+      </div>
+      <div class="card" id="aiCard">
+        <h2>5 · Narração e música com IA (Google AI Studio)</h2>
+        <p class="h">Gera a voz do vídeo e uma trilha original. Crie sua chave grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--gold)">aistudio.google.com/apikey</a>. A chave fica só neste aparelho.</p>
+        <label>Chave da API (Google AI Studio)</label>
+        <input type="password" id="aiKey" placeholder="AIza..." autocomplete="off">
+        <div class="ck"><input type="checkbox" id="aiSave"><label for="aiSave" style="margin:0;color:var(--ink)">Lembrar a chave neste aparelho</label></div>
+        <label>Modelo de voz</label>
+        <select id="aiModel"><option value="auto">Automático (tenta o mais novo primeiro)</option><option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS</option><option value="gemini-3.1-flash-tts-preview">Gemini 3.1 Flash TTS</option><option value="gemini-2.5-flash-preview-tts">Gemini 2.5 Flash TTS</option></select>
+        <label>Voz <span class="h">(30 vozes)</span></label><select id="aiVoz"></select>
+        <label>Estilo da locução <span class="h">(8 estilos)</span></label><select id="aiEst"></select>
+        <label>Roteiro pronto de marketing <span class="h">(usam o tipo, o bairro e os dados do passo 2)</span></label>
+        <div class="line"><select id="aiRot" style="flex:1"></select><button id="aiFill">Aplicar</button></div>
+        <label>Texto da narração (você pode editar)</label>
+        <textarea id="aiTxt" rows="5" maxlength="1500" placeholder="Escolha um roteiro pronto ou escreva aqui."></textarea>
+        <div class="line" style="margin-top:8px"><button id="aiIA">✨ Escrever roteiro com IA</button><button id="aiAmo">🎙 Ouvir amostra da voz</button></div>
+        <label>Trilha de fundo <span class="h">(24 estilos, música gerada pelo Lyria)</span></label><select id="aiMus"></select>
+        <label>Volume da voz: <b id="vvV"></b>%</label><input type="range" id="aiVv" min="20" max="150">
+        <label>Volume da música: <b id="mvV"></b>%</label><input type="range" id="aiMv" min="0" max="100">
+        <div class="ck"><input type="checkbox" id="aiDuck"><label for="aiDuck" style="margin:0;color:var(--ink)">Baixar a música enquanto a voz fala</label></div>
+        <button class="big" id="aiAll">🎙🎵 Gerar narração + música</button>
+        <div class="line" style="margin-top:8px"><button id="aiGN">Só narração</button><button id="aiGM">Só música</button><button id="aiHear">▶ Ouvir / parar</button><button id="aiFit">Ajustar tempo das fotos à voz</button></div>
+        <div class="line" style="margin-top:8px"><button id="aiDN" style="display:none">⬇ Narração (WAV)</button><button id="aiDM" style="display:none">⬇ Música (WAV)</button><button id="aiX" style="display:none">Remover áudios</button></div>
+        <p class="h" id="aiMsg">A voz e a música geradas entram automaticamente na prévia e na gravação do vídeo.</p>
+    </div>
+    <!-- 6 -->
+    <div class="side">
+      <div class="card">
+        <h2>6 · Prévia e vídeo</h2>
+        <canvas id="cv" width="720" height="1280"></canvas>
+        <div class="line" style="margin-top:10px"><button id="bPlay">▶ Ver prévia</button><input type="range" id="scr" min="0" max="10" step="0.05" value="0" style="flex:1"><span class="h" id="tt"></span></div>
+        <div style="height:10px"></div>
+        <button class="big" id="bRec">● Gerar vídeo MP4</button>
+        <button id="bStop" style="display:none;width:100%;margin-top:8px">■ Parar</button>
+        <div class="bar"><i id="bar"></i></div>
+        <p id="msg">Mantenha esta tela aberta e ligada enquanto o vídeo é gerado.</p>
+        <div id="res" style="display:none"><video id="rv" controls playsinline></video><a class="btn" id="dl">⬇ Baixar vídeo</a><button id="bShare" style="width:100%;margin-top:8px;display:none">Enviar (WhatsApp e outros)</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
+const rmLS=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const W=720,H=1280,X=.6,A_DUR=12,FIM_DUR=5.5;
+const ZAP='(11) 99350-9109',ASSIN='Sérgio Costa · CRECI-SP 294791-F';
+const CREDITO='Imagens de satélite: Esri, Maxar, Earthstar Geographics';
+const SERIF='"Playfair Display",Georgia,serif',SANS='Inter,system-ui,Arial,sans-serif';
+const OURO='#C9A96E',TXT='#EDE8DF';
+const cv=$('#cv'),g=cv.getContext('2d');g.imageSmoothingQuality='high';
+const P={lat:null,lng:null},FOTOS=[];
+let VID=null,VIDok=false,mapFail=false,SEG=[],tcur=0,playing=false,recording=false,cancel=false;
+const LOGO=new Image();LOGO.onload=()=>redraw();LOGO.src='logo-fcosta-tour.webp';
+const val=id=>$('#'+id).value.trim();
+const smsg=t=>{$('#msg').textContent=t};
+
+/* ---------- campos salvos neste aparelho ---------- */
+const K='ta1_',CAMPOS=['end','regiao','bairro','tipo','area','q','b','v','cod','fachDur','fotoDur'];
+CAMPOS.forEach(id=>{const e=$('#'+id),v=LS(K+id);if(v!==null)e.value=v;e.addEventListener('input',()=>{LS(K+id,e.value);rotulos();refreshT();upd()})});
+try{const p=JSON.parse(LS(K+'pt')||'null');if(p&&isFinite(p.lat)){P.lat=p.lat;P.lng=p.lng}}catch(e){}
+function rotulos(){$('#fachDurV').textContent=$('#fachDur').value;$('#fotoDurV').textContent=$('#fotoDur').value}
+function detalhes(){const a=[],q=+val('q'),b=+val('b'),v=+val('v');
+  if(q)a.push(q+(q>1?' quartos':' quarto'));if(b)a.push(b+(b>1?' banheiros':' banheiro'));if(v)a.push(v+(v>1?' vagas':' vaga'));return a}
+function areaTxt(){const a=val('area').replace('.',',');return a?a+' m²':''}
+const S={T:{}};
+function refreshT(){const t=val('tipo')||'Imóvel',b=val('bairro').split('·')[0].trim(),ar=val('area');
+  S.T={title:t+(b?' em '+b:''),price:'',facts:[ar?ar+' metros quadrados':''].concat(detalhes()).filter(Boolean).join(', '),zapN:ZAP}}
+
+/* ---------- mapa de satélite (Esri World Imagery) ---------- */
+const TURL=(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x;
+const TC=new Map();
+function tile(z,x,y){const k=z+'/'+x+'/'+y;let t=TC.get(k);if(t)return t;
+  t={im:new Image(),ok:false,err:false};t.p=new Promise(r=>{t.im.crossOrigin='anonymous';t.im.onload=()=>{t.ok=true;r(t)};t.im.onerror=()=>{t.err=true;r(t)};t.im.src=TURL(z,x,y)});
+  TC.set(k,t);return t}
+function wpx(lat,lng,z){const n=256*2**z,s=Math.sin(lat*Math.PI/180);return[(lng+180)/360*n,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n]}
+function wll(x,y,z){const n=256*2**z;return[Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,x/n*360-180]}
+const Z0=11.6,Z1=19.35,ease=x=>-(Math.cos(Math.PI*x)-1)/2;
+function camA(p){const e=p<.8?ease(p/.8):1;return{z:Z0+(Z1-Z0)*e+(p>.8?(p-.8)/.2*.15:0),ang:(1-e)*-14*Math.PI/180}}
+function cobre(z,ang,L,fn){const s=2**(z-L),[cx,cy]=wpx(P.lat,P.lng,L),c=Math.abs(Math.cos(ang)),si=Math.abs(Math.sin(ang)),hw=(W/2*c+H/2*si)/s,hh=(W/2*si+H/2*c)/s;
+  for(let x=Math.floor((cx-hw)/256);x<=Math.floor((cx+hw)/256);x++)for(let y=Math.floor((cy-hh)/256);y<=Math.floor((cy+hh)/256);y++)fn(x,y);return{s,cx,cy}}
+const nivel=z=>Math.max(2,Math.min(19,Math.round(z)));
+let mapPromise=null,mapKey='';
+function carregarMapa(onP){const k=P.lat+','+P.lng;if(mapPromise&&mapKey===k)return mapPromise;mapKey=k;
+  const set=new Map(),N=A_DUR*15;
+  for(let i=0;i<=N;i++){const {z,ang}=camA(i/N),L=nivel(z);cobre(z,ang,L,(x,y)=>set.set(L+'/'+x+'/'+y,[L,x,y]))}
+  const lista=[...set.values()];let i=0,feitos=0,ruins=0;
+  mapPromise=Promise.all(Array.from({length:8},async()=>{while(i<lista.length){const [L,x,y]=lista[i++];const t=await tile(L,x,y).p;if(t.err)ruins++;feitos++;if(onP)onP(feitos,lista.length);if(feitos%20===0)redraw()}}))
+    .then(()=>{mapFail=ruins>lista.length*.5;redraw();return{n:lista.length,ruins}});
+  return mapPromise}
+function nivelMapa(z,ang,L){const {s,cx,cy}=cobre(z,ang,L,()=>{});g.save();g.scale(s,s);
+  cobre(z,ang,L,(x,y)=>{const t=TC.get(L+'/'+x+'/'+y);if(t&&t.ok)g.drawImage(t.im,x*256-cx,y*256-cy,256.6,256.6)});g.restore()}
+function cenaAerea(lt,a,t){const p=lt/A_DUR,{z,ang}=camA(p),L=nivel(z);
+  g.globalAlpha=a;g.fillStyle='#1b1f1b';g.fillRect(0,0,W,H);
+  g.save();g.translate(W/2,H/2);g.rotate(ang);if(L>2)nivelMapa(z,ang,L-1);nivelMapa(z,ang,L);g.restore();
+  // círculo no telhado
+  if(p>.74){const k=Math.min(1,(p-.74)/.06),mpp=156543.03*Math.cos(P.lat*Math.PI/180)/2**z,r=Math.max(60,15/mpp)*(1+.06*Math.sin(t*5));
+    g.globalAlpha=a*k;g.shadowColor='#000a';g.shadowBlur=14;g.lineWidth=7;g.strokeStyle=OURO;g.beginPath();g.arc(W/2,H/2,r,0,Math.PI*2);g.stroke();
+    g.shadowBlur=0;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(W/2,H/2,r+7,0,Math.PI*2);g.stroke()}
+  // textos
+  const reg=val('regiao'),bai=val('bairro');
+  if(reg)rotuloCaps(reg,lt,.5,A_DUR*.38,a);
+  if(bai)rotuloSerif(bai,lt,A_DUR*.42,A_DUR*.76,a,H*.8);
+  g.globalAlpha=a*.85;g.font='400 16px '+SANS;g.fillStyle='#fff';g.textAlign='left';g.shadowColor='#000';g.shadowBlur=4;g.fillText(CREDITO,18,H-20);g.shadowBlur=0}
+function janela(lt,ini,fim){return Math.max(0,Math.min(1,(lt-ini)/.5,(fim-lt)/.5))}
+function caber(txt,font,px,max){g.font=font.replace('#',px);while(g.measureText(txt).width>max&&px>16){px-=2;g.font=font.replace('#',px)}}
+function rotuloCaps(txt,lt,ini,fim,a,y){const k=janela(lt,ini,fim);if(!k)return;txt=txt.toUpperCase();
+  g.globalAlpha=a*k;caber(txt,'600 #px '+SANS,34,W-80);g.textAlign='center';g.fillStyle=OURO;g.shadowColor='#000';g.shadowBlur=12;
+  if(g.letterSpacing!==undefined)g.letterSpacing='2px';g.fillText(txt,W/2,y||H*.8);if(g.letterSpacing!==undefined)g.letterSpacing='0px';g.shadowBlur=0}
+function rotuloSerif(txt,lt,ini,fim,a,y){const k=janela(lt,ini,fim);if(!k)return;
+  g.globalAlpha=a*k;caber(txt,'600 #px '+SERIF,50,W-70);g.textAlign='center';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=14;g.fillText(txt,W/2,y);g.shadowBlur=0}
+function sombraBaixo(a){g.globalAlpha=a;const gr=g.createLinearGradient(0,H*.6,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.65)');g.fillStyle=gr;g.fillRect(0,H*.6,W,H*.4)}
+
+/* ---------- mapa pequeno para marcar o telhado ---------- */
+let MZ=18;
+function miniMapa(){const c=$('#mini'),x=c.getContext('2d'),N=c.width;if(P.lat==null)return;$('#mapBox').style.display='';
+  const [cx,cy]=wpx(P.lat,P.lng,MZ);x.fillStyle='#222';x.fillRect(0,0,N,N);
+  for(let tx=Math.floor((cx-N/2)/256);tx<=Math.floor((cx+N/2)/256);tx++)for(let ty=Math.floor((cy-N/2)/256);ty<=Math.floor((cy+N/2)/256);ty++){
+    const t=tile(MZ,tx,ty);if(t.ok)x.drawImage(t.im,Math.round(tx*256-cx+N/2),Math.round(ty*256-cy+N/2));else if(!t.err&&!t.w){t.w=1;t.p.then(miniMapa)}}
+  x.lineWidth=5;x.strokeStyle=OURO;x.beginPath();x.arc(N/2,N/2,26,0,Math.PI*2);x.stroke();x.fillStyle='#ff3b30';x.beginPath();x.arc(N/2,N/2,6,0,Math.PI*2);x.fill()}
+function marcar(lat,lng){P.lat=+lat;P.lng=+lng;LS(K+'pt',JSON.stringify(P));mapPromise=null;miniMapa();upd();carregarMapa()}
+$('#mini').onclick=e=>{const c=e.currentTarget,r=c.getBoundingClientRect(),k=c.width/r.width,[cx,cy]=wpx(P.lat,P.lng,MZ);
+  const [la,ln]=wll(cx+((e.clientX-r.left)*k-c.width/2),cy+((e.clientY-r.top)*k-c.height/2),MZ);marcar(la,ln);$('#mapMsg').textContent='Ponto marcado.'};
+$('#mMais').onclick=()=>{MZ=Math.min(19,MZ+1);miniMapa()};$('#mMenos').onclick=()=>{MZ=Math.max(14,MZ-1);miniMapa()};
+async function achar(){const q=val('end'),mm=$('#mapMsg');if(!q)return mm.textContent='Escreva o endereço primeiro.';
+  const m=q.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+  if(m){marcar(m[1],m[2]);mm.textContent='Achei. Confira o telhado no mapa.';return}
+  mm.textContent='Procurando…';let ok=false,bai='',reg='';
+  try{const r=await fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=BRA&outFields=*&SingleLine='+encodeURIComponent(q));
+    const j=await r.json(),c=j.candidates&&j.candidates[0];
+    if(c){const at=c.attributes||{};marcar(c.location.y,c.location.x);ok=true;bai=[at.Nbrhd||at.Neighborhood,at.District].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');reg=at.City||at.Subregion||''}}catch(e){}
+  if(!ok)try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&addressdetails=1&q='+encodeURIComponent(q));
+    const j=await r.json();if(j[0]){const ad=j[0].address||{};marcar(j[0].lat,j[0].lon);ok=true;bai=[ad.suburb||ad.neighbourhood,ad.city_district].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');reg=ad.city||ad.town||''}}catch(e){}
+  if(!ok){mm.textContent='Não achei. Tente com cidade e bairro, ou cole o link do Google Maps.';return}
+  if(!val('bairro')&&bai){$('#bairro').value=bai;LS(K+'bairro',bai)}
+  if(!val('regiao')&&reg){$('#regiao').value=reg;LS(K+'regiao',reg)}
+  refreshT();upd();mm.textContent='Achei. Confira no mapa e toque no telhado se precisar ajustar.'}
+$('#bAchar').onclick=achar;$('#end').addEventListener('keydown',e=>{if(e.key==='Enter')achar()});
+
+/* ---------- vídeo da fachada ---------- */
+$('#bVid').onclick=()=>$('#fVid').click();
+$('#fVid').onchange=e=>{const f=e.target.files[0];if(!f)return;if(VID)URL.revokeObjectURL(VID.src);
+  VID=document.createElement('video');VID.muted=true;VID.playsInline=true;VID.preload='auto';VIDok=false;
+  VID.onloadeddata=()=>{VIDok=true;$('#vName').textContent=f.name+' ('+Math.round(VID.duration)+' s)';$('#xVid').style.display='';upd()};
+  VID.onerror=()=>{$('#vName').textContent='Este vídeo não abriu. Tente outro (MP4).'};VID.onseeked=()=>{if(!playing&&!recording)redraw()};
+  VID.src=URL.createObjectURL(f);e.target.value=''};
+$('#xVid').onclick=()=>{if(VID){VID.pause();URL.revokeObjectURL(VID.src)}VID=null;VIDok=false;$('#vName').textContent='';$('#xVid').style.display='none';upd()};
+function cenaFachada(lt,d,a){g.globalAlpha=a;const vw=VID.videoWidth,vh=VID.videoHeight;
+  if(vw){const sc=Math.max(W/vw,H/vh)*(1+.05*lt/d);g.drawImage(VID,(W-vw*sc)/2,(H-vh*sc)/2,vw*sc,vh*sc)}
+  sombraBaixo(a);rotuloCaps((val('tipo')||'Imóvel')+' à venda',lt,.3,d-.2,a,H*.79);if(val('bairro'))rotuloSerif(val('bairro'),lt,.3,d-.2,a,H*.79+58)}
+
+/* ---------- fotos: melhora leve de luz, cor e nitidez ---------- */
+function melhorar(im){const k=Math.min(1,1600/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+  const id=x.getImageData(0,0,w,h),d=id.data,n=w*h,hist=new Uint32Array(256);let soma=0;
+  for(let i=0;i<d.length;i+=4){const y=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;hist[y]++;soma+=y}
+  let lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>n*.005)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>n*.005)break}
+  lo=Math.min(lo,35);hi=Math.max(hi,220);const media=soma/n/255,gam=media<.4?.85:media<.48?.93:1;
+  const lut=new Uint8ClampedArray(256);for(let v=0;v<256;v++){const s=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));lut[v]=Math.round((v/255*.35+Math.pow(s,gam)*.65)*255)}
+  // nitidez (máscara de nitidez leve) sobre a luminância
+  const Y=new Float32Array(n),B=new Float32Array(n),T=new Float32Array(n);
+  for(let i=0,p=0;p<n;i+=4,p++){d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]];Y[p]=.299*d[i]+.587*d[i+1]+.114*d[i+2]}
+  for(let yy=0;yy<h;yy++){const o=yy*w;for(let xx=0;xx<w;xx++){const a=xx?xx-1:0,b=xx<w-1?xx+1:w-1;T[o+xx]=(Y[o+a]+Y[o+xx]+Y[o+b])/3}}
+  for(let yy=0;yy<h;yy++){const u=(yy?yy-1:0)*w,m=yy*w,dd=(yy<h-1?yy+1:h-1)*w;for(let xx=0;xx<w;xx++)B[m+xx]=(T[u+xx]+T[m+xx]+T[dd+xx])/3}
+  for(let i=0,p=0;p<n;i+=4,p++){const det=(Y[p]-B[p])*.6;for(let ch=0;ch<3;ch++)d[i+ch]=Y[p]+det+(d[i+ch]-Y[p])*1.1}
+  x.putImageData(id,0,0);return c}
+function addFoto(f){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=melhorar(im),t=document.createElement('canvas'),k=112/Math.min(c.width,c.height);
+    t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+    FOTOS.push({cv:c,th:t.toDataURL('image/jpeg',.7),leg:''});URL.revokeObjectURL(im.src);ok()};im.onerror=()=>ok();im.src=URL.createObjectURL(f)})}
+$('#bFotos').onclick=()=>$('#fFotos').click();
+$('#fFotos').onchange=async e=>{const fs=[...e.target.files].slice(0,Math.max(0,15-FOTOS.length));e.target.value='';
+  for(let i=0;i<fs.length;i++){$('#nFotos').textContent='Melhorando foto '+(i+1)+' de '+fs.length+'…';await addFoto(fs[i])}lista();upd()};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function lista(){const L=$('#lista');L.innerHTML='';
+  FOTOS.forEach((f,i)=>{const d=document.createElement('div');d.className='ft';
+    d.innerHTML='<img src="'+f.th+'" alt=""><input type="text" maxlength="40" placeholder="Legenda (opcional)" value="'+esc(f.leg)+'"><button title="Subir">↑</button><button title="Descer">↓</button><button title="Tirar">✕</button>';
+    const [inp,b1,b2,b3]=d.querySelectorAll('input,button');inp.oninput=()=>{f.leg=inp.value;redraw()};
+    b1.onclick=()=>mover(i,-1);b2.onclick=()=>mover(i,1);b3.onclick=()=>{FOTOS.splice(i,1);lista();upd()};L.appendChild(d)});
+  $('#nFotos').textContent=FOTOS.length?FOTOS.length+' foto(s). A ordem aqui é a ordem do vídeo.':'Nenhuma foto ainda.'}
+function mover(i,dd){const j=i+dd;if(j<0||j>=FOTOS.length)return;[FOTOS[i],FOTOS[j]]=[FOTOS[j],FOTOS[i]];lista();upd()}
+function cenaFoto(f,i,lt,d,a){const im=f.cv,iw=im.width,ih=im.height,p=lt/d;g.globalAlpha=a;
+  if(iw/ih>.8){const sc=H/ih*1.04,dw=iw*sc,ex=dw-W,ini=i%2?.72:.28,fim=i%2?.28:.72,dx=-ex*(ini+(fim-ini)*ease(p));g.drawImage(im,dx,(H-ih*sc)/2,dw,ih*sc)}
+  else{const sc=Math.max(W/iw,H/ih)*(1.02+.1*p);g.drawImage(im,(W-iw*sc)/2,(H-ih*sc)/2,iw*sc,ih*sc)}
+  if(f.leg){sombraBaixo(a);rotuloSerif(f.leg,lt,.25,d-.1,a,H*.82)}}
+
+/* ---------- final: logo grande, tipo, metragem e WhatsApp piscando ---------- */
+function cenaFinal(lt,a,t){g.globalAlpha=a;g.fillStyle='#0C0C0C';g.fillRect(0,0,W,H);
+  const gr=g.createRadialGradient(W/2,430,40,W/2,430,520);gr.addColorStop(0,'rgba(201,169,110,.16)');gr.addColorStop(1,'rgba(201,169,110,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const k=Math.min(1,lt/.8),s=400*(.92+.08*ease(k));if(LOGO.naturalWidth){g.globalAlpha=a*k;g.drawImage(LOGO,(W-s)/2,450-s/2,s,s)}
+  g.textAlign='center';const tit=[(val('tipo')||'Imóvel').toUpperCase(),areaTxt()].filter(Boolean).join(' · ');
+  g.globalAlpha=a*Math.min(1,Math.max(0,(lt-.4)/.6));caber(tit,'600 #px '+SERIF,62,W-60);g.fillStyle=TXT;g.fillText(tit,W/2,780);
+  const det=detalhes().join(' · ');if(det){caber(det,'400 #px '+SANS,30,W-60);g.fillStyle=OURO;g.fillText(det,W/2,835)}
+  const pis=.35+.65*(.5+.5*Math.cos(t*Math.PI*2.2));g.globalAlpha=a*Math.min(1,Math.max(0,(lt-.8)/.5))*pis;g.fillStyle='#25D366';
+  g.font='700 46px '+SANS;g.fillText('WhatsApp',W/2,975);g.font='700 58px '+SANS;g.fillText(ZAP,W/2,1045);
+  g.globalAlpha=a*Math.min(1,Math.max(0,(lt-.8)/.5));g.font='400 24px '+SANS;g.fillStyle='#A39D91';g.fillText(ASSIN,W/2,1190)}
+
+/* ---------- linha do tempo ---------- */
+function plano(){const s=[];let t=0;const add=(k,d,o)=>{const st=s.length?t-X:0;s.push(Object.assign({k,st,d},o||{}));t=st+d};
+  if(P.lat!=null&&!mapFail)add('aer',A_DUR);
+  if(VID&&VIDok)add('fac',Math.min(+$('#fachDur').value,VID.duration||99));
+  const fd=+$('#fotoDur').value;FOTOS.forEach((f,i)=>add('foto',fd,{f,i}));
+  add('fim',FIM_DUR);return s}
+function total(){const l=SEG[SEG.length-1];return l?l.st+l.d:0}
+function draw(t){g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
+  for(let n=0;n<SEG.length;n++){const s=SEG[n];if(t<s.st||t>s.st+s.d)continue;const lt=t-s.st,a=n===0?Math.min(1,lt/.8):Math.min(1,lt/X);
+    g.save();if(s.k==='aer')cenaAerea(lt,a,t);else if(s.k==='fac')cenaFachada(lt,s.d,a);else if(s.k==='foto')cenaFoto(s.f,s.i,lt,s.d,a);else cenaFinal(lt,a,t);g.restore()}
+  const fin=SEG[SEG.length-1],fa=t>=fin.st?Math.min(1,(t-fin.st)/X):0;
+  if(LOGO.naturalWidth&&fa<1){g.globalAlpha=.5*(1-fa);g.drawImage(LOGO,W-152,34,118,118)}
+  const T=total();if(t>T-.8){g.globalAlpha=Math.min(1,(t-(T-.8))/.8);g.fillStyle='#000';g.fillRect(0,0,W,H)}g.globalAlpha=1}
+function segFac(){return SEG.find(s=>s.k==='fac')}
+function redraw(){if(playing||recording)return;const s=segFac();
+  if(s&&tcur>=s.st&&tcur<=s.st+s.d){const lt=Math.min(tcur-s.st,(VID.duration||1)-.05);if(Math.abs(VID.currentTime-lt)>.05){VID.currentTime=Math.max(0,lt);return}}draw(tcur)}
+function upd(){SEG=plano();const T=total();$('#scr').max=T.toFixed(2);if(tcur>T)tcur=0;$('#tt').textContent=Math.round(T)+' s';redraw()}
+$('#scr').oninput=e=>{if(playing)parar();tcur=+e.target.value;redraw()};
+
+/* ---------- música calma feita no aparelho (quando não há música da IA) ---------- */
+let LM=null,LMs=0;
+async function musicaLocal(secs){secs=Math.ceil(secs)+1;if(LM&&LMs>=secs)return LM;
+  const sr=44100,oc=new OfflineAudioContext(2,secs*sr,sr),hz=m=>440*2**((m-69)/12);
+  const mst=oc.createGain();mst.gain.setValueAtTime(0,0);mst.gain.linearRampToValueAtTime(.9,2);mst.gain.setValueAtTime(.9,Math.max(2.1,secs-3.5));mst.gain.linearRampToValueAtTime(0,secs-.5);
+  const rev=oc.createConvolver(),ir=oc.createBuffer(2,sr*3,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}rev.buffer=ir;
+  const bus=oc.createGain(),dry=oc.createGain(),wet=oc.createGain();dry.gain.value=.8;wet.gain.value=.3;bus.connect(dry);bus.connect(rev);rev.connect(wet);dry.connect(mst);wet.connect(mst);mst.connect(oc.destination);
+  const CH=[[48,55,60,64,67],[45,52,57,60,64],[41,48,57,60,65],[43,50,55,59,62]],PAT=[1,2,3,4,3,2,3,4];
+  const piano=(m,t,v)=>[1,2,3].forEach((h,i)=>{const o=oc.createOscillator(),gg=oc.createGain();o.frequency.value=hz(m)*h;gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(v*[1,.35,.12][i],t+.01);gg.gain.exponentialRampToValueAtTime(.0001,t+2.6/h);o.connect(gg);gg.connect(bus);o.start(t);o.stop(t+2.7)});
+  const pad=(ms,t,d)=>{const lp=oc.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.connect(bus);ms.forEach(m=>{const o=oc.createOscillator(),gg=oc.createGain();o.type='triangle';o.frequency.value=hz(m);gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(.03,t+1.2);gg.gain.setValueAtTime(.03,t+d-.2);gg.gain.linearRampToValueAtTime(0,t+d+1);o.connect(gg);gg.connect(lp);o.start(t);o.stop(t+d+1.1)})};
+  for(let k=0;k*4<secs;k++){const c=CH[k%4],t=k*4;piano(c[0]-12,t,.2);pad([c[1],c[2],c[3]],t,4);PAT.forEach((ix,j)=>{if(t+j*.5<secs-1)piano(c[ix],t+j*.5,.09+.03*Math.random())})}
+  LM=await oc.startRendering();LMs=secs;return LM}
+let LN=null;
+async function somIniciar(ac,dst,off){if(AI.has())AI.play(ac,dst,off);
+  if(!AI.A.mus){const b=await musicaLocal(total()),s=ac.createBufferSource(),gg=ac.createGain();s.buffer=b;gg.gain.value=AI.A.nar?.35:.8;s.connect(gg);gg.connect(dst);s.start(ac.currentTime+.02,Math.min(off,b.duration-.1));LN=s}}
+function somParar(){AI.stop();if(LN){try{LN.stop()}catch(e){}LN=null}}
+
+/* ---------- prévia ---------- */
+let PC=null,t0=0,fimCb=null;
+function sincVid(t){const s=segFac();if(!s)return;const lt=t-s.st;
+  if(lt>=-.05&&lt<s.d){if(VID.paused&&!VID._tocando){VID._tocando=1;VID.currentTime=Math.max(0,lt);VID.play().catch(()=>{})}}else if(VID._tocando){VID._tocando=0;VID.pause()}}
+function laco(now){if(!playing&&!recording)return;const t=(now-t0)/1000,T=total();
+  if(cancel||t>=T){draw(Math.min(t,T));const cb=fimCb;fimCb=null;if(cb)cb();return}
+  sincVid(t);draw(t);tcur=t;$('#scr').value=t;if(recording)$('#bar').style.width=(t/T*100)+'%';requestAnimationFrame(laco)}
+function iniciarLaco(off,cb){t0=performance.now()-off*1000;fimCb=cb;if(VID){VID._tocando=0;VID.pause()}requestAnimationFrame(laco)}
+function parar(){playing=false;somParar();if(VID){VID.pause();VID._tocando=0}$('#bPlay').textContent='▶ Ver prévia'}
+$('#bPlay').onclick=async()=>{if(playing)return parar();if(recording)return;
+  if(tcur>=total()-.1)tcur=0;await prontoFontes();playing=true;$('#bPlay').textContent='❚❚ Pausar';
+  const C=window.AudioContext||window.webkitAudioContext;PC=PC||new C();PC.resume();
+  iniciarLaco(tcur,()=>{parar();tcur=0;$('#scr').value=0});somIniciar(PC,PC.destination,tcur)};
+async function prontoFontes(){try{await Promise.all([document.fonts.load('600 50px "Playfair Display"'),document.fonts.load('600 30px Inter'),document.fonts.load('700 46px Inter')])}catch(e){}}
+
+/* ---------- gerar o vídeo ---------- */
+let ultimo=null;
+async function gravar(fator){
+  if(!cv.captureStream||!window.MediaRecorder)return smsg('Este navegador não grava vídeo. Abra no Google Chrome.');
+  if(P.lat==null&&!FOTOS.length&&!VIDok)return smsg('Marque o imóvel no mapa e coloque as fotos primeiro.');
+  if(playing)parar();$('#bRec').disabled=true;$('#res').style.display='none';
+  if(P.lat!=null){mapFail=false;const r=await carregarMapa((f,n)=>smsg('Baixando a vista de satélite… '+Math.round(f/n*100)+'%'));
+    if(mapFail)smsg('A vista de satélite não carregou. O vídeo sai sem ela.')}
+  smsg('Preparando a música…');await prontoFontes();upd();const T=total();if(!AI.A.mus)await musicaLocal(T);
+  const C=window.AudioContext||window.webkitAudioContext,ac=new C(),dst=ac.createMediaStreamDestination();await ac.resume();
+  const stream=cv.captureStream(30);dst.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  const vb=Math.round(Math.max(600e3,Math.min(4e6,(8.8e6*8/(T+1)-128e3)*(fator||1))));
+  const mr=new MediaRecorder(stream,Object.assign(mt?{mimeType:mt}:{},{videoBitsPerSecond:vb,audioBitsPerSecond:128000})),pedacos=[];
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)pedacos.push(e.data)};
+  mr.onstop=async()=>{recording=false;somParar();ac.close();$('#bStop').style.display='none';$('#bRec').disabled=false;$('#bar').style.width='0';
+    if(cancel){cancel=false;smsg('Parado.');return}
+    const tipo=(mr.mimeType||mt||'video/webm').split(';')[0],bl=new Blob(pedacos,{type:tipo});
+    if(bl.size>10e6&&(fator||1)>.5){smsg('Ficou com '+(bl.size/1e6).toFixed(1)+' MB. Gerando de novo menor…');return gravar((fator||1)*.75)}
+    mostrar(bl,tipo)};
+  recording=true;cancel=false;tcur=0;$('#bStop').style.display='';smsg('Gerando o vídeo… mantenha esta tela aberta ('+Math.round(T)+' s).');
+  mr.start(500);await somIniciar(ac,dst,0);iniciarLaco(0,()=>setTimeout(()=>mr.state!=='inactive'&&mr.stop(),300))}
+function mostrar(bl,tipo){const ext=tipo.includes('mp4')?'mp4':'webm',nome='tour-aereo-'+(val('cod')||'imovel').replace(/[^\w-]+/g,'_')+'.'+ext;
+  if(ultimo)URL.revokeObjectURL(ultimo);ultimo=URL.createObjectURL(bl);$('#rv').src=ultimo;$('#dl').href=ultimo;$('#dl').download=nome;$('#res').style.display='';
+  const arq=new File([bl],nome,{type:tipo});$('#bShare').style.display=navigator.canShare&&navigator.canShare({files:[arq]})?'':'none';
+  $('#bShare').onclick=()=>navigator.share({files:[arq],title:'Tour do imóvel'}).catch(()=>{});
+  smsg('Pronto! '+(bl.size/1e6).toFixed(1)+' MB'+(ext==='webm'?' (formato WEBM: este navegador não grava MP4).':'.'))}
+$('#bRec').onclick=()=>gravar(1);
+$('#bStop').onclick=()=>{cancel=true};
+</script>
+<script>
+const AI=(function(){
+const VOZ='Zephyr:F:Brilhante|Puck:M:Animado|Charon:M:Informativo|Kore:F:Firme|Fenrir:M:Empolgado|Leda:F:Jovem|Orus:M:Firme|Aoede:F:Leve|Callirrhoe:F:Descontraída|Autonoe:F:Radiante|Enceladus:M:Suave|Iapetus:M:Claro|Umbriel:M:Tranquilo|Algieba:M:Macio|Despina:F:Macia|Erinome:F:Clara|Algenib:M:Rouco|Rasalgethi:M:Informativo|Laomedeia:F:Animada|Achernar:F:Suave|Alnilam:M:Firme|Schedar:M:Equilibrado|Gacrux:F:Madura|Pulcherrima:F:Direta|Achird:M:Amigável|Zubenelgenubi:M:Casual|Vindemiatrix:F:Gentil|Sadachbia:M:Vivaz|Sadaltager:M:Especialista|Sulafat:F:Calorosa'.split('|').map(s=>s.split(':'));
+const EST=[['Empolgante e vibrante','empolgado, vibrante e cheio de energia, como em um anúncio de lançamento'],['Luxuoso e sofisticado','elegante, calmo e sofisticado, com voz de alto padrão'],['Urgente e persuasivo','urgente e convincente, com ritmo rápido e chamada para ação forte'],['Caloroso e familiar','caloroso, acolhedor e sorridente, como quem fala com uma família'],['Confiante e profissional','confiante, firme e profissional, transmitindo segurança'],['Sussurro exclusivo','em tom de segredo exclusivo, voz baixa e próxima, sussurrada'],['Locutor de rádio','como locutor de rádio, animado e marcante'],['Narrador de cinema','como narrador de trailer de cinema, grave e dramático']];
+const ROT=[['Abertura impactante','Imagine acordar todos os dias em {t}. {f}. Isso não é um sonho distante, é a sua próxima conquista. Conheça agora.'],['Sonho da casa própria','Chega de aluguel! A chance de ter o seu cantinho chegou. {t}, com {f}. Seu futuro começa aqui.'],['Oportunidade única','Atenção! {t} por {p}. Oportunidades assim não aparecem toda hora. Chame agora no zap {z}.'],['Para quem decide rápido','Oportunidade para quem decide rápido! {t}. {f}. Fale agora: {z}.'],['Família feliz','Um lar para seus filhos crescerem felizes. {t}: {f}. A vida em família merece começar hoje.'],['Luxo e sofisticação','Sofisticação em cada detalhe. {t}. {f}. Um endereço à altura de quem exige o melhor.'],['Investidor','Investir em imóvel é uma forma inteligente de proteger o seu patrimônio. {t} por {p}. Fale comigo: {z}.'],['Primeiro imóvel','Seu primeiro imóvel está mais perto do que você imagina. {t}, por {p}. Vamos conversar?'],['Facilidade de pagamento','Condições facilitadas para caber no seu orçamento. {t}, a partir de {p}. Simule agora no zap {z}.'],['Localização','Localização pensada para a sua rotina, perto do que importa. {t}. {f}. Praticidade e qualidade de vida.'],['Lazer e bem-estar','Lazer e bem-estar para toda a família! {t}. {f}. Venha viver essa experiência.'],['Manhã dos sonhos','Imagine o sol entrando pela janela, o café na mesa e a sensação de estar em casa. É assim em {t}. {f}.'],['Região em valorização','Uma região que cresce e se valoriza! {t}. {f}. Por {p}. Hora de olhar com carinho.'],['Sussurro exclusivo','Psiu... esta oportunidade é especial. {t}. {f}. Fale comigo e conheça as condições. {z}.'],['Realize o sonho','Todo dia, famílias realizam o sonho da casa própria. Agora pode ser a sua vez. {t} por {p}. Fale comigo: {z}.'],['Convite para visita','Venha conhecer de perto. Agende hoje a sua visita a {t} e se apaixone pelo que vai ver.'],['Lançamento','É lançamento! {t}. {f}. Valor: {p}. Condições especiais para quem chamar primeiro.'],['Estilo rádio','Atenção, quem procura imóvel! {t}, por {p}! {f}! Corre e chama no zap {z}!'],['Trailer de cinema','Algumas casas são só paredes. Outras são histórias. {t}. {f}. Escreva a sua história aqui.'],['Segurança e conforto','Segurança, conforto e tranquilidade para você descansar. {t}. {f}. O seu refúgio depois de um dia cheio.'],['Estilo de vida','Espaço para trabalhar, relaxar e receber os amigos. {t}. {f}. Um estilo de vida do jeito que você merece.'],['Fechamento forte','Não deixe para depois. {t}, por {p}. Toque no botão e chame agora no zap {z}.'],['Construtora de confiança','Compre com segurança e acompanhamento de perto. {t}. {f}. Fale comigo e tire todas as dúvidas.'],['Mensagem curta','{t}. {f}. {p}. Fale comigo: {z}.']];
+const MUS=[['Luxo cinematográfico','Orchestral Score+Piano Ballad+Ethereal Ambience',80],['Lançamento épico','Orchestral Score+Epic Drums+Uplifting',110],['Piano elegante','Piano Ballad+Strings+Warm',72],['Chillout lounge','Chillout+Deep House+Smooth',100],['Bossa nova sofisticada','Bossa Nova+Nylon Guitar+Soft Percussion',96],['Deep house moderno','Deep House+Warm Pads+Groovy Bassline',120],['Corporativo inspirador','Uplifting Corporate+Acoustic Guitar+Hopeful Piano',105],['Acústico familiar','Acoustic Guitar+Folk+Warm Happy',100],['Pop animado','Upbeat Pop+Claps+Bright Synths',118],['Jazz suave','Smooth Jazz+Saxophone+Brushed Drums',90],['Synthpop brilhante','Synthpop+Shimmering+Uplifting',112],['Neo-soul elegante','Neo-Soul+Rhodes Piano+Mellow',88],['Lo-fi aconchegante','Lo-Fi Hip Hop+Cozy+Mellow Keys',80],['Latin pop leve','Latin Pop+Nylon Guitar+Light Percussion',100],['Samba-jazz','Samba+Jazz Fusion+Acoustic Guitar',105],['MPB acústica','Acoustic Guitar+Brazilian Folk+Warm',92],['Ambiente relaxante','Ambient+Ethereal+Soft Pads',70],['Tropical house','Tropical House+Bright Plucks+Feel Good',110],['Orquestra emocionante','Orchestral Score+Strings+Emotional',76],['Eletrônico moderno','Minimal Techno+Clean Synths+Driving',124],['Funk e groove','Disco Funk+Groovy Bass+Upbeat',112],['Violão e flauta','Acoustic Guitar+Flute+Peaceful',84],['Trailer inspirador','Cinematic+Build Up+Powerful Drums',100],['Reggae leve','Reggae+Chill+Sunny',90]];
+const MODELOS=['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+const A={nar:null,mus:null,nodes:[],pc:null,dst:null};
+const Lg=k=>LS('tv2ai_'+k),Ls=(k,v)=>LS('tv2ai_'+k,v);
+const msg=t=>{$('#aiMsg').textContent=t};
+const key=()=>$('#aiKey').value.trim();
+const opts=(el,arr,f)=>{$(el).innerHTML=arr.map(f).join('')};
+
+/* áudio: PCM -> AudioBuffer, WAV */
+function i16(b64){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Int16Array(u.buffer,0,u.length>>1)}
+function mk(parts,ch,rate,maxS){let n=0;parts.forEach(p=>n+=p.length);n=Math.floor(n/ch);if(maxS)n=Math.min(n,Math.floor(maxS*rate));
+  const b=new AudioBuffer({numberOfChannels:ch,length:n,sampleRate:rate}),d=[];for(let c=0;c<ch;c++)d.push(b.getChannelData(c));
+  let i=0;for(const p of parts)for(let j=0;j<p.length&&i<n*ch;j++,i++)d[i%ch][(i/ch)|0]=p[j]/32768;return b}
+function fade(b,fi,fo){for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c),a=Math.floor(fi*b.sampleRate),z=Math.floor(fo*b.sampleRate);
+  for(let i=0;i<a&&i<d.length;i++)d[i]*=i/a;for(let i=0;i<z&&i<d.length;i++)d[d.length-1-i]*=i/z}}
+function wav(b){const ch=b.numberOfChannels,n=b.length,r=b.sampleRate,o=new DataView(new ArrayBuffer(44+n*ch*2)),w=(p,s)=>{for(let i=0;i<s.length;i++)o.setUint8(p+i,s.charCodeAt(i))};
+  w(0,'RIFF');o.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');o.setUint32(16,16,true);o.setUint16(20,1,true);o.setUint16(22,ch,true);o.setUint32(24,r,true);o.setUint32(28,r*ch*2,true);o.setUint16(32,ch*2,true);o.setUint16(34,16,true);w(36,'data');o.setUint32(40,n*ch*2,true);
+  const d=[];for(let c=0;c<ch;c++)d.push(b.getChannelData(c));let p=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){o.setInt16(p,Math.max(-1,Math.min(1,d[c][i]))*32767,true);p+=2}
+  return new Blob([o],{type:'audio/wav'})}
+function baixar(b,nome){const a=document.createElement('a');a.href=URL.createObjectURL(wav(b));a.download=nome;document.body.appendChild(a);a.click();a.remove()}
+
+/* narração: Gemini TTS */
+async function tts(text,voice,estilo){
+  const ms=$('#aiModel').value==='auto'?MODELOS:[$('#aiModel').value];let last='';
+  for(const m of ms){
+    const novo=m.includes('3.8');
+    const body=novo?{contents:[{role:'user',parts:[{text,speech_metadata:{style:estilo}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}}
+      :{contents:[{parts:[{text:'Fale em português do Brasil, '+estilo+': '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}};
+    let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify(body)})}catch(e){throw new Error('Sem conexão com o Google.')}
+    const t=await r.text();
+    if(r.ok){let j=null;try{j=JSON.parse(t)}catch(e){}
+      const p=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&(j.candidates[0].content.parts||[]).find(x=>x.inlineData);
+      if(p){const rate=+((p.inlineData.mimeType||'').match(/rate=(\d+)/)||[0,24000])[1];return mk([i16(p.inlineData.data)],1,rate)}
+      last='sem áudio na resposta';continue}
+    last=t;if(r.status===429||r.status===401||r.status===403||/API key/i.test(t))break;
+  }
+  throw new Error(/429|quota|RESOURCE_EXHAUSTED/i.test(last)?'Limite de uso do Google atingido. Espere um pouco e tente de novo.':/API key|401|403|PERMISSION/i.test(last)?'Chave inválida ou sem permissão.':'Erro do Google: '+last.slice(0,160));
+}
+
+/* música: Lyria RealTime (WebSocket) */
+function musica(secs,idx){return new Promise((ok,no)=>{
+  const [,tags,bpm]=MUS[idx],pr=tags.split('+').map((t,i)=>({text:t.trim(),weight:i?0.6:1})),need=secs*48000*4,parts=[],vers=['v1beta','v1alpha'];
+  let got=0,vi=0,fim=false,rec=false,tm=null;
+  function fin(ws){if(fim)return;fim=true;clearTimeout(tm);try{ws.close()}catch(e){}
+    if(got<48000*4*3)return no(new Error('A música não chegou. Confira se sua chave tem acesso ao Lyria RealTime.'));
+    const b=mk(parts,2,48000,secs);fade(b,.3,1.5);ok(b)}
+  function abrir(){
+    const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.'+vers[vi]+'.GenerativeService.BidiGenerateMusic?key='+encodeURIComponent(key()));ws.binaryType='arraybuffer';
+    let tentou=false;const retry=()=>{if(tentou||fim)return;tentou=true;if(!rec&&vi<vers.length-1){vi++;abrir()}else fin(ws)};
+    clearTimeout(tm);tm=setTimeout(()=>fin(ws),(secs+45)*1000);
+    ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/lyria-realtime-exp'}}));
+    ws.onmessage=e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(x){return}
+      if(m.setupComplete){ws.send(JSON.stringify({clientContent:{weightedPrompts:pr}}));ws.send(JSON.stringify({musicGenerationConfig:{bpm,density:.6,brightness:.6}}));ws.send(JSON.stringify({playbackControl:'PLAY'}))}
+      const c=m.serverContent&&m.serverContent.audioChunks;
+      if(c){for(const k of c){const p=i16(k.data);parts.push(p);got+=p.length*2}rec=true;msg('Gerando música… '+Math.min(100,Math.round(got/need*100))+'%');if(got>=need)fin(ws)}};
+    ws.onerror=retry;ws.onclose=retry;
+  }
+  abrir()})}
+
+/* tocar / parar (prévia e gravação) */
+function stop(){A.nodes.forEach(n=>{try{n.stop()}catch(e){}});A.nodes=[]}
+function play(ac,dst,off){stop();off=off||0;const now=ac.currentTime+.05,d0=.6;let a=0,b=0;
+  if(A.nar){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=A.nar;g.gain.value=+$('#aiVv').value/100;s.connect(g);g.connect(dst);
+    if(off<=d0){a=d0-off;s.start(now+a);b=a+A.nar.duration}else{s.start(now,off-d0);b=A.nar.duration-(off-d0)}A.nodes.push(s)}
+  if(A.mus){const s=ac.createBufferSource(),g=ac.createGain(),v=+$('#aiMv').value/100;s.buffer=A.mus;s.loop=true;s.connect(g);g.connect(dst);g.gain.setValueAtTime(v,now);
+    if(A.nar&&$('#aiDuck').checked){const lo=v*.28;g.gain.setValueAtTime(v,now+a);g.gain.linearRampToValueAtTime(lo,now+a+.4);g.gain.setValueAtTime(lo,now+Math.max(b,a+.4));g.gain.linearRampToValueAtTime(v,now+Math.max(b,a+.4)+1.2)}
+    s.start(now,off%A.mus.duration);A.nodes.push(s)}}
+function prev(off){const C=window.AudioContext||window.webkitAudioContext;A.pc=A.pc||new C();A.pc.resume();play(A.pc,A.pc.destination,off||0)}
+function playBuf(b){stop();const C=window.AudioContext||window.webkitAudioContext;A.pc=A.pc||new C();A.pc.resume();const s=A.pc.createBufferSource();s.buffer=b;s.connect(A.pc.destination);s.start();A.nodes.push(s)}
+
+/* roteiro e interface */
+function roteiro(i){const T=S.T,v={t:T.title||'este imóvel',p:T.price||'um valor especial',f:T.facts||'espaço e conforto de sobra',z:T.zapN||'o número na tela'};
+  return ROT[i][1].replace(/\{(\w)\}/g,(m,k)=>v[k])}
+function info(){const n=A.nar?A.nar.duration:0,m=A.mus?A.mus.duration:0;$('#aiDN').style.display=A.nar?'':'none';$('#aiDM').style.display=A.mus?'':'none';$('#aiX').style.display=A.nar||A.mus?'':'none';
+  let t='Narração: '+(n?n.toFixed(1)+' s':'—')+' · Música: '+(m?m.toFixed(0)+' s (repete se precisar)':'—')+' · Vídeo: '+total().toFixed(1)+' s.';
+  if(n&&n+.6>total()+.2)t+=' A voz é maior que o vídeo: use "Ajustar tempo das fotos à voz".';msg(t)}
+let busy=false;
+async function run(fn){if(busy)return;if(!key())return msg('Cole sua chave do Google AI Studio acima.');busy=true;document.querySelectorAll('#aiCard button').forEach(b=>b.disabled=true);
+  try{await fn()}catch(e){msg('⚠ '+(e.message||e))}busy=false;document.querySelectorAll('#aiCard button').forEach(b=>b.disabled=false)}
+const estilo=()=>EST[+$('#aiEst').value][1],voz=()=>VOZ[+$('#aiVoz').value][0];
+const gerarN=async()=>{const tx=$('#aiTxt').value.trim();if(!tx)throw new Error('Escreva ou escolha o texto da narração.');msg('Gerando a voz…');A.nar=await tts(tx,voz(),estilo());info()};
+const gerarM=async()=>{const secs=Math.max(15,Math.min(60,Math.ceil(total())+2));msg('Conectando ao gerador de música…');A.mus=await musica(secs,+$('#aiMus').value);info()};
+
+opts('#aiVoz',VOZ,(v,i)=>'<option value="'+i+'">'+v[0]+' · '+(v[1]==='F'?'Feminina':'Masculina')+' · '+v[2]+'</option>');
+opts('#aiEst',EST,(v,i)=>'<option value="'+i+'">'+v[0]+'</option>');
+opts('#aiRot',ROT,(v,i)=>'<option value="'+i+'">'+(i+1)+'. '+v[0]+'</option>');
+opts('#aiMus',MUS,(v,i)=>'<option value="'+i+'">'+(i+1)+'. '+v[0]+' ('+v[2]+' bpm)</option>');
+['aiModel','aiVoz','aiEst','aiRot','aiMus'].forEach(id=>{const e=$('#'+id),v=Lg(id);if(v!==null&&[...e.options].some(o=>o.value===v))e.value=v;e.onchange=()=>Ls(id,e.value)});
+const kk=Lg('key');if(kk){$('#aiKey').value=kk;$('#aiSave').checked=true}
+$('#aiSave').onchange=$('#aiKey').oninput=()=>{if($('#aiSave').checked)Ls('key',key());else rmLS('tv2ai_key')};
+[['aiVv','vvV',100],['aiMv','mvV',30]].forEach(([id,lb,d])=>{const e=$('#'+id),v=Lg(id);e.value=v!==null?v:d;$('#'+lb).textContent=e.value;e.oninput=()=>{$('#'+lb).textContent=e.value;Ls(id,e.value)}});
+$('#aiDuck').checked=Lg('duck')!=='0';$('#aiDuck').onchange=e=>Ls('duck',e.target.checked?'1':'0');
+$('#aiTxt').value=Lg('txt')||'';$('#aiTxt').oninput=e=>Ls('txt',e.target.value);
+$('#aiFill').onclick=()=>{$('#aiTxt').value=roteiro(+$('#aiRot').value);Ls('txt',$('#aiTxt').value)};
+$('#aiAll').onclick=()=>run(async()=>{await gerarN();await gerarM()});
+$('#aiGN').onclick=()=>run(gerarN);$('#aiGM').onclick=()=>run(gerarM);
+$('#aiAmo').onclick=()=>run(async()=>{msg('Gerando amostra…');playBuf(await tts('Olá! Eu sou a voz que vai apresentar o seu imóvel com muito entusiasmo.',voz(),estilo()));msg('Tocando a amostra da voz '+voz()+'.')});
+$('#aiIA').onclick=()=>run(async()=>{msg('Escrevendo o roteiro…');const T=S.T;
+  const p='Escreva um roteiro de narração em português do Brasil, de 25 a 35 segundos (80 a 100 palavras), para o vídeo de um corretor de imóveis. Tom: '+estilo()+'. Imóvel: '+(T.title||'não informado')+'. Dados: '+(T.facts||'não informados')+'. Telefone: '+(T.zapN||'não informado')+'. Seja envolvente e convincente, abra com um gancho forte e termine com chamada para ação. Não invente características que não foram informadas. Não fale preço, valor nem endereço. Devolva somente o texto falado, sem títulos, emojis ou asteriscos.';
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify({contents:[{parts:[{text:p}]}]})});
+  const j=await r.json();const tx=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(x=>x.text||'').join('').trim();
+  if(!tx)throw new Error('Não consegui escrever o roteiro: '+((j.error&&j.error.message)||'resposta vazia').slice(0,140));
+  $('#aiTxt').value=tx;Ls('txt',tx);msg('Roteiro pronto. Edite se quiser e gere a narração.')});
+$('#aiHear').onclick=()=>{if(!A.nar&&!A.mus)return msg('Gere a narração e/ou a música primeiro.');if(A.nodes.length)stop();else prev(0)};
+$('#aiFit').onclick=()=>{if(!A.nar)return msg('Gere a narração primeiro.');if(vm())return msg('No modo vídeo o tempo é o do próprio vídeo.');const n=S.photos.length;if(!n)return msg('Adicione as fotos primeiro.');
+  const d=Math.min(8,Math.max(2,Math.ceil(((A.nar.duration+1.5-X)/n+X)*2)/2));S.dur=d;$('#dur').value=d;$('#durV').textContent=d;save();upd();info()};
+$('#aiDN').onclick=()=>baixar(A.nar,'narracao.wav');$('#aiDM').onclick=()=>baixar(A.mus,'musica.wav');
+$('#aiX').onclick=()=>{stop();A.nar=A.mus=null;info()};
+return{has:()=>!!(A.nar||A.mus),play,prev,stop,A};
+})();
+
+
+
+/* ajustes desta página: tempo das fotos pela voz */
+$('#aiFit').onclick=()=>{const A=AI.A,n=FOTOS.length,msg=t=>{$('#aiMsg').textContent=t};if(!A.nar)return msg('Gere a narração primeiro.');if(!n)return msg('Coloque as fotos primeiro.');
+  const fd0=+$('#fotoDur').value,fixo=total()-n*(fd0-X),fd=Math.min(6,Math.max(2,Math.ceil(((A.nar.duration+2.1-fixo)/n+X)*2)/2));
+  $('#fotoDur').value=fd;LS(K+'fotoDur',fd);rotulos();upd();msg('Tempo de cada foto: '+fd+' s. Vídeo: '+Math.round(total())+' s.')};
+rotulos();refreshT();lista();upd();if(P.lat!=null){miniMapa();carregarMapa()}
+</script>
+<script src="protecao-dados.js" defer></script>
+</body>
+</html>
